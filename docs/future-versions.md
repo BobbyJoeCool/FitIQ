@@ -25,7 +25,7 @@ Copy this block under **Upgrades**, give it the next number, and add a row to th
 | --- | --- | --- | --- |
 | FV-1 | [Stretching: a starter stretching plan, and stretch-aware plans](#fv-1-stretching) | Items 1–4 scheduled as step 4.4 (#56); item 5 still an idea | Phase 4 (done); hold timer needs Phase 5 |
 | FV-2 | [Offline workout logging with sync](#fv-2-offline-workout-logging-with-sync) | Idea | Phase 5, Phase 7 PWA |
-| FV-3 | [Move the backend to the home server](#fv-3-move-the-backend-to-the-home-server) | Releasing in 1.6.0 (#84) | v1 done |
+| FV-3 | [Move the backend to the home server](#fv-3-move-the-backend-to-the-home-server) | Done in 1.6.0 (#84) | v1 done |
 | FV-4 | [Opt-in family sharing and challenges](#fv-4-opt-in-family-sharing-and-challenges) | Idea | v1 done |
 | FV-5 | [Import the exercise catalog into Postgres](#fv-5-import-the-exercise-catalog-into-postgres) | Idea | None |
 | FV-6 | [Delete plans that no workout uses](#fv-6-delete-plans-that-no-workout-uses) | Done in 1.4.0 (#76) | Phase 5 sessions |
@@ -232,7 +232,7 @@ All have images. Levels: 82 beginner, 29 intermediate, 12 expert. **Kind** is a 
 
 ### FV-3. Move the backend to the home server
 
-- **Status:** Releasing in 1.6.0 (#84). The stack, scripts and docs are ready (#85 to #87); the server setup (#88) and the cutover (#89) are next.
+- **Status:** Done in 1.6.0 (issue #84). The hosted project stays as a fallback for 30 days, then it is paused and deleted (#89).
 - **Why:** own the data and drop the Supabase free-tier limits (pausing, quotas).
 - **What:** Auth and Postgres run on the home server (Voyager) as a trimmed self-hosted Supabase; the frontend stays on GitHub Pages and only the two `VITE_SUPABASE_*` values change. The API is published at `https://fitiq-api.bobbyjoecool.dev` through a Cloudflare Tunnel. Passwords carry over, and everyone signs in once after the move.
 - **Decision and trade-offs:** [ADR 0002](adr/0002-self-hosted-backend-on-voyager.md). Runbook: [`deploy/voyager/README.md`](../deploy/voyager/README.md).

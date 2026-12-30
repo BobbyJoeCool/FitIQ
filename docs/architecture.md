@@ -2,7 +2,7 @@
 
 FitIQ is a static React app on GitHub Pages that talks straight to a self-hosted Supabase (Auth and Postgres) on the home server over HTTPS. There is no custom app server: privacy is enforced in the database with Row Level Security. The design comes from [plan.md](plan.md). [Future versions](future-versions.md) covers what comes later.
 
-The backend moves to the home server with version 1.6.0 ([ADR 0002](adr/0002-self-hosted-backend-on-voyager.md)). Until that cutover (#89), the live site still uses a hosted Supabase project with the same schema and API.
+The backend has run on the home server since version 1.6.0 ([ADR 0002](adr/0002-self-hosted-backend-on-voyager.md)). Before that it was a hosted Supabase project with the same schema and API.
 
 ```mermaid
 flowchart LR
@@ -86,7 +86,6 @@ Unit preferences come from a profile context. Every stored value keeps its own u
 
 - **CI** (`ci.yml`): lint, format, typecheck, unit and component tests, and a build; plus Playwright against `supabase start` and against a throwaway copy of the server's stack.
 - **Deploy** (`deploy.yml`): every push to `main` builds and publishes to Pages. Migrations are pushed separately with `npm run db:push:voyager`, over an SSH tunnel, so the database changes only when the owner says so.
-- **Keep-alive** (`keepalive.yml`): a tiny `keepalive()` RPC, three calls in one daily run, so the hosted free project isn't paused. It's deleted after the cutover (#89).
 - **Demo data** (`demo-reseed.yml`, optional): reseeds the public demo account weekly.
 - **Backups:** the server backs itself up nightly, and copies go to the laptop. `scripts/backup.sh` takes a dump by hand and restores one to the server or the local stack ([backup-restore.md](backup-restore.md)).
 

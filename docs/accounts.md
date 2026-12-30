@@ -11,8 +11,6 @@ ssh voyager
 cd ~/apps/fitiq
 ```
 
-Until the cutover to the server in 1.6.0 (#89), live accounts are still in the hosted Supabase project: use **Authentication → Users** in its dashboard instead.
-
 ## Email: none, on purpose
 
 FitIQ sends no email. With 2 to 4 people, the owner creates each account with a temporary password and passes it on in person.

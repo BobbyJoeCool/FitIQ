@@ -52,7 +52,7 @@ GitHub Pages serves static files only. The browser talks to Supabase directly ov
 ## 4. Hosting constraints to plan around
 
 1. **Public repo required.** GitHub Pages on a free account needs a public repository. That fits the portfolio goal, but it means no secrets in the repo, ever, and media licensing matters more (section 7).
-2. **Supabase pauses inactive free projects** after roughly a week. This applies only until the hosted project is retired (section 5). Add a scheduled GitHub Actions job (weekly) that makes a lightweight request to the project so it stays active. Verify the current inactivity rules before launch.
+2. **Supabase pauses inactive free projects** after roughly a week. This applied to the hosted project until 1.6.0, and a scheduled GitHub Actions job kept it active. The home server has no such limit (section 5).
 3. **SPA routing on Pages.** Refreshing a nested route returns a 404 on static hosting. Use a `404.html` redirect fallback or a hash router. Test refresh on nested routes.
 4. **Vite `base`** must match the Pages URL. With the custom domain `fitiq.bobbyjoecool.dev` the app lives at `/`. The deploy workflow reads the base path from GitHub's Pages config, so the build also works at `bobbyjoecool.github.io/FitIQ/` before the domain is live. Confirm images and routes work on the deployed URL, not just locally.
 5. **Auth redirect URLs.** Add `https://fitiq.bobbyjoecool.dev` and `http://localhost:5173` to Supabase's allowed redirect list. On the server that's `ADDITIONAL_REDIRECT_URLS` in `.env`; add the local address only while testing against it.
@@ -202,7 +202,7 @@ fitiq/
   deploy/
     voyager/           # the home server's stack and runbook
   tests/{unit,e2e,rls}/
-  .github/workflows/{deploy.yml,keepalive.yml}
+  .github/workflows/{ci.yml,deploy.yml,demo-reseed.yml}
   .env.example
   README.md
   plan.md

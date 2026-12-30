@@ -105,7 +105,7 @@ If the server itself is gone, set up the stack on another machine with the [runb
 
 ## The hosted Supabase project (before 1.6.0)
 
-Until the cutover (#89), FitIQ's data lives in a hosted Supabase project on the Free plan, which has no backups to download. Afterward the project is kept untouched for 30 days as a fallback, then paused and deleted.
+Before 1.6.0, FitIQ's data lived in a hosted Supabase project on the Free plan, which has no backups to download. The project is kept as a fallback for 30 days after the move, then paused and deleted (#89). Nothing logged since the move is in it.
 
 ```sh
 scripts/backup.sh dump remote    # needs the Supabase CLI linked to the project

@@ -13,11 +13,27 @@ Planned or wanted after v1. Details, dependencies, and status for each are in [`
 - **Body composition, and choosing what you track** (FV-16): log muscle mass, body water mass, and bone mass, and pick in Settings which measurements you track. Unchecked ones are hidden from the list and kept, not deleted.
 - **Programs** (FV-7): group plans into a split, by rotation or a weekly schedule, so the dashboard knows today's workout.
 - **Offline workout logging with sync** (FV-2): queue sets on the phone without signal and sync them later.
-- **Move the backend to the home server** (FV-3): self-host Auth and Postgres. Only the two frontend settings change.
 - **Opt-in family sharing and challenges** (FV-4): each person chooses what to share and with whom.
 - **Import the exercise catalog into Postgres** (FV-5): edit or extend catalog exercises, and stop depending on a CDN.
 - **A demo without an account** (FV-17): made-up data that lives only in the visitor's browser, so the demo never contacts the server.
 - **Kinds of stretch** (FV-1, item 5): tag stretches as static, dynamic, or foam rolling, for warm-up and cool-down starters.
+
+## [1.6.0] — 2026-12-30
+
+FitIQ runs on its own server ([#84](https://github.com/BobbyJoeCool/FitIQ/issues/84)). No migrations.
+
+### Changed
+
+- Accounts and data moved from a hosted Supabase project to the home server. Everything carried over, and passwords are the same. Everyone signs in once more after the update.
+- The app no longer goes down because the hosted project was paused for lack of activity.
+
+### Fixed
+
+- The demo's weekly reset runs to the end, and doesn't sign out people who are trying the demo ([#97](https://github.com/BobbyJoeCool/FitIQ/issues/97)).
+
+### Removed
+
+- The daily keep-alive job, which only the hosted project needed.
 
 ## [1.5.6] — 2026-12-30
 
