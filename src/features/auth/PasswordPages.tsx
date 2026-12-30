@@ -7,7 +7,14 @@ import styles from './SignInPage.module.css'
 /** Matches minimum_password_length in supabase/config.toml and the hosted Auth settings. */
 const MIN_PASSWORD_LENGTH = 10
 
-function AuthCard({ lede, children }: { lede: string; children: ReactNode }) {
+/**
+ * The centered card shared by the signed-out screens.
+ *
+ * @param props.lede - One line under the FitIQ name.
+ * @param props.children - The card's contents.
+ * @returns The page.
+ */
+export function AuthCard({ lede, children }: { lede: string; children: ReactNode }) {
   return (
     <main className={styles.page}>
       <div className={styles.card}>

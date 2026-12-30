@@ -1,10 +1,12 @@
 import { readFileSync } from 'node:fs'
 import { expect, type Page } from '@playwright/test'
+import { DEMO_LOGIN } from '../../src/features/auth/demo'
 
 /** Local test accounts only. These passwords exist only in the local Docker stack. */
 export const USERS = {
   a: { email: 'e2e-a@example.com', password: 'e2e-local-password-a' },
   b: { email: 'e2e-b@example.com', password: 'e2e-local-password-b' },
+  demo: DEMO_LOGIN,
 }
 
 const catalog = readFileSync(new URL('./fixtures/catalog.json', import.meta.url), 'utf8')

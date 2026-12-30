@@ -16,7 +16,20 @@ Planned or wanted after v1. Details, dependencies, and status for each are in [`
 - **Move the backend to the home server** (FV-3): self-host Auth and Postgres. Only the two frontend settings change.
 - **Opt-in family sharing and challenges** (FV-4): each person chooses what to share and with whom.
 - **Import the exercise catalog into Postgres** (FV-5): edit or extend catalog exercises, and stop depending on a CDN.
+- **A demo without an account** (FV-17): made-up data that lives only in the visitor's browser, so the demo never contacts the server.
 - **Kinds of stretch** (FV-1, item 5): tag stretches as static, dynamic, or foam rolling, for warm-up and cool-down starters.
+
+## [1.5.6] — 2026-12-30
+
+A one-tap demo ([#95](https://github.com/BobbyJoeCool/FitIQ/issues/95)). No migrations.
+
+### Added
+
+- **Try the demo** on the sign-in screen, and a link that does the same: [fitiq.bobbyjoecool.dev/demo](https://fitiq.bobbyjoecool.dev/demo). Neither needs a login. If you're already signed in, the link keeps you on your own account.
+
+### Fixed
+
+- Signing out of the demo no longer signs out everyone else who's trying it.
 
 ## [1.5.5] — 2026-11-13
 

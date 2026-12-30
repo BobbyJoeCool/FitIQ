@@ -1,4 +1,5 @@
 import type { RouteObject } from 'react-router'
+import { DemoPage } from '../features/auth/DemoPage'
 import { RequireAuth } from '../features/auth/RequireAuth'
 import {
   ConfirmEmailLinkPage,
@@ -35,6 +36,7 @@ import { NotFoundPage } from './NotFoundPage'
 
 export const routes: RouteObject[] = [
   { path: '/sign-in', element: <SignInPage /> },
+  { path: '/demo', element: <DemoPage /> },
   { path: '/forgot-password', element: <ForgotPasswordPage /> },
   { path: '/auth/confirm', element: <ConfirmEmailLinkPage /> },
   {

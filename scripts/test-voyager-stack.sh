@@ -57,11 +57,12 @@ docker compose up -d --wait
 PGPASSWORD="$(setting POSTGRES_PASSWORD)" npx supabase db push --yes \
   "--remote=postgresql://postgres@127.0.0.1:5434/postgres?sslmode=disable"
 
-# The browser tests' two users (tests/e2e/support.ts), made the way the owner
-# adds real accounts.
+# The browser tests' users (tests/e2e/support.ts), made the way the owner adds
+# real accounts. The demo's login is public (src/features/auth/demo.ts).
 for who in a b; do
   "$STACK/voyager-user.sh" add "e2e-$who@example.com" --ask <<<"e2e-local-password-$who"
 done
+"$STACK/voyager-user.sh" add demo@bobbyjoecool.dev --ask <<<"try-fitiq-demo"
 
 cd "$REPO"
 E2E_PORT="$SITE_PORT" E2E_API_URL="http://127.0.0.1:$KONG_PORT" E2E_PUBLISHABLE_KEY="$(setting ANON_KEY)" \

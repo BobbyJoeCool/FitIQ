@@ -20,6 +20,7 @@ import type { LengthUnit, WeightUnit } from '../../lib/units'
 import { validateRestSeconds } from '../../lib/validation'
 import controls from '../../styles/controls.module.css'
 import { useAuth } from '../auth/AuthContext'
+import { isDemoAccount } from '../auth/demo'
 import { useProfile } from '../profile/ProfileContext'
 import {
   cardioCsv,
@@ -32,9 +33,6 @@ import {
 import styles from './settings.module.css'
 
 /** /settings: profile and units (7.2), install (7.3), privacy, and sign out. */
-/** The shared public demo account (step 9.1): anyone can sign in to it. */
-const isDemoAccount = (email: string | undefined) => /^demo@/i.test(email ?? '')
-
 export function SettingsPage() {
   const { user, signOut } = useAuth()
   const demo = isDemoAccount(user?.email)
