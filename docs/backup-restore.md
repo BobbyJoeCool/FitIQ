@@ -1,59 +1,115 @@
 # Backup and restore
 
-How to back up FitIQ's hosted database and restore it locally (step 8.4). This is also the starting point for moving the backend to the home server later ([future versions](future-versions.md), FV-3).
+How to back up FitIQ's database and get it back. The database runs on the home server, Voyager ([ADR 0002](adr/0002-self-hosted-backend-on-voyager.md)), from version 1.6.0. Before that it was a [hosted Supabase project](#the-hosted-supabase-project-before-160).
 
-## Why you need to do this yourself
+## The three copies
 
-The Supabase **Free plan has no automatic backups you can download**. Paid plans keep daily backups (Pro: 7 days). Supabase's guidance for Free projects is to export regularly with the CLI and keep copies off-site. Sources, checked 2026-11-09:
+| Copy | How it's made | Used for |
+| --- | --- | --- |
+| Nightly, on the server | The server's own backup job dumps every app's database | A quick way back after a mistake |
+| Nightly dumps, copied to the laptop | The owner copies the server's backup folder over with `rsync` | The server's disk failing |
+| `dump voyager`, on the laptop | `scripts/backup.sh`, by hand | Before a risky change, and for moving to another server |
 
-- [Supabase docs: database backups](https://supabase.com/docs/guides/platform/backups)
-- [Supabase FAQ: Free plan backups](https://supabase.com/kb/faqs/platform/free-plan-backups)
-- [Production checklist](https://supabase.com/docs/guides/deployment/going-into-prod): backups aren't downloadable on Free
+A backup on the server alone doesn't survive the server, so copy the dumps to the laptop regularly.
 
-**Suggested habit:** take a dump once a month, and before any risky change (a new migration, a big import, the server move). Keep the last few somewhere private, like an encrypted drive or your password manager's file storage. **Never commit a dump**: it contains everyone's data and password hashes. `backups/` is gitignored for that reason.
+**Take a `dump voyager` before any risky change:** a new migration, a big import, an image update. Keep the last few somewhere private, like an encrypted drive. **Never commit a dump:** it contains everyone's data and password hashes. `backups/` is gitignored for that reason.
+
+**Keep a copy of the server's `.env` in the password manager.** It isn't in any dump. Without it, a rebuilt server needs new keys, so everyone has to sign in again and the site has to be redeployed.
 
 People can also download their own data any time from **Settings → Download your data** (CSV). That's a per-person copy, not a restorable backup.
 
-## What a dump contains
+## Before running the commands
 
-`scripts/backup.sh dump` writes three files to `backups/<timestamp>-<source>/`:
+They run on the laptop, from the root of this repo, and need:
+
+- Docker Desktop running
+- the SSH tunnel open in another terminal: `ssh -N -L 15434:localhost:5434 voyager`
+- `deploy/voyager/local.env` filled in ([runbook, step 5](../deploy/voyager/README.md#5-create-fitiqs-tables))
+
+## Back up the server
+
+```sh
+scripts/backup.sh dump voyager
+```
+
+It writes three files to `backups/<timestamp>-voyager/` and prints how many rows each table has:
 
 | File | Contents | Used for |
 | --- | --- | --- |
 | `data.sql` | Every row in the `public` schema (FitIQ's tables) and the `auth` schema (accounts, password hashes, sessions) | Restoring |
-| `schema.sql` | Tables, policies, functions, triggers | Reference, and restoring into plain Postgres |
-| `roles.sql` | Database roles | Restoring into plain Postgres |
+| `schema.sql` | Tables, policies, functions, triggers | Reference |
+| `roles.sql` | Database roles | Reference |
 
-The schema is also in Git (`supabase/migrations/`), which is why a local restore loads only `data.sql`.
+The schema is also in Git (`supabase/migrations/`), so a restore loads only `data.sql`.
 
-## Back up the hosted project
+Until a dump is finished, its folder name ends in `.incomplete`. The restore commands refuse such a folder.
 
-Needs the Supabase CLI linked to the project (README, Hosted setup step 2), Docker running, and the database password from your password manager.
+## Restore onto the server
+
+**This replaces everything in FitIQ's production database, accounts included.**
 
 ```sh
-scripts/backup.sh dump remote
+scripts/backup.sh restore-voyager backups/<folder>
 ```
 
-The CLI asks for the database password. You can also pass it with `--password`, but don't leave it in your shell history. The script prints the folder it wrote to and its size.
+What it does:
+
+1. Asks for the word `voyager`.
+2. Applies any of this repo's migrations that the server is missing.
+3. Checks that the dump and the server have the same tables and columns. If they don't, it stops and replaces nothing.
+4. Swaps the data in one transaction, with triggers and foreign-key checks off while it loads. If any part fails, the old data is still there.
+5. Compares every row count with the dump, and fails if one differs.
+
+A dump therefore only restores into a database with the same migrations. If the source is behind, bring it up to date before dumping it.
+
+This works on a brand-new server too: follow the [runbook](../deploy/voyager/README.md) through step 5, then restore.
+
+The nightly dumps are made by the server's own backup job in a different format, so `restore-voyager` can't read them.
 
 ## Restore into the local stack
 
-This replaces everything in the **local** Docker stack. The hosted project is never touched.
+A safe way to check a dump, or to look at old data. It replaces everything in the **local** Docker stack and touches nothing else, so the SSH tunnel isn't needed.
 
 ```sh
 npm run db:start                        # if the local stack isn't running
 scripts/backup.sh restore-local backups/<folder>
 ```
 
-What it does:
+It rebuilds the local database from the migrations, loads `data.sql`, and prints row counts.
 
-1. `supabase db reset`: rebuilds the local schema from this repo's migrations, the same ones the hosted project runs.
-2. Loads `data.sql` in one transaction with `session_replication_role = replica`. That skips triggers (no duplicate profiles, no ownership checks mid-load) and foreign-key ordering.
-3. Prints row counts.
+## Check a restore
 
-### Check the restore is complete
+```sh
+scripts/backup.sh counts voyager    # the server
+scripts/backup.sh counts            # the local stack
+```
 
-Compare the counts with the hosted project. Run this in the hosted dashboard's **SQL Editor**:
+The numbers match the ones `dump` printed, as long as nobody has logged anything since. To check end to end, sign in with a real account and look at its history. For the local stack, point `.env` at it (`npx supabase status` prints the values) and run `npm run dev` first.
+
+**Tested:**
+
+- 2026-11-09, local stack: dump, reset, restore. All 11 counts matched, and restored accounts signed in with their original passwords.
+- 2026-12-29, a copy of the server's stack on the laptop: restores over damaged data and onto an empty server matched on every count, and a corrupted dump left the old data in place.
+
+## If something goes wrong on the server
+
+1. Don't panic, and don't run more migrations.
+2. Take a dump right away, even of the broken state.
+3. Restore the last good dump into the local stack and check it.
+4. If everything should go back to that dump, use `restore-voyager`. Anything logged since the dump is lost.
+5. If only some rows are damaged, load just those from the good `data.sql` with `psql`, one table at a time.
+
+If the server itself is gone, set up the stack on another machine with the [runbook](../deploy/voyager/README.md), using the saved `.env` instead of making new keys, then restore the latest dump and point the tunnel's route at the new machine. The website doesn't need to change.
+
+## The hosted Supabase project (before 1.6.0)
+
+Until the cutover (#89), FitIQ's data lives in a hosted Supabase project on the Free plan, which has no backups to download. Afterward the project is kept untouched for 30 days as a fallback, then paused and deleted.
+
+```sh
+scripts/backup.sh dump remote    # needs the Supabase CLI linked to the project
+```
+
+That dump restores with the same two commands as any other. To check its counts against the live project, run the count query in the dashboard's **SQL Editor**:
 
 ```sql
 select 'auth.users' as table_name, count(*) from auth.users
@@ -68,25 +124,3 @@ union all select 'weight_history', count(*) from public.weight_history
 union all select 'body_measurements', count(*) from public.body_measurements
 union all select 'cardio_sessions', count(*) from public.cardio_sessions;
 ```
-
-Then run `scripts/backup.sh counts` locally. The numbers should match, as long as nobody logged anything between the dump and the query. To check it end to end, point a local `.env` at the local stack (`npx supabase status` prints the values), run `npm run dev`, and sign in with your real account: your data should be there.
-
-**Tested on the local stack (2026-11-09):** dump, reset, restore. All 11 table counts matched, and the restored accounts signed in with their original passwords. Step 8.5 repeats this with a real hosted dump.
-
-## Restoring into plain Postgres (the server move, later)
-
-A plain Postgres server doesn't have Supabase's `auth` schema or roles. The move will run self-hosted Supabase (Auth and the REST API) on the home server, so the local-stack restore above is the rehearsal. For a bare Postgres copy, Supabase's migration guide uses all three files:
-
-```sh
-psql --single-transaction --variable ON_ERROR_STOP=1 \
-  --file roles.sql --file schema.sql \
-  --command 'SET session_replication_role = replica' \
-  --file data.sql --dbname "$TARGET_DATABASE_URL"
-```
-
-## If something goes wrong on the hosted project
-
-1. Don't panic, and don't run more migrations.
-2. Take a dump right away, even of the broken state.
-3. Restore your last good dump locally and check it.
-4. To put data back on the hosted project, load the affected tables' rows from the good `data.sql` with `psql` against the hosted connection string (Dashboard → Connect). Do it one table at a time, after a fresh dump. If unsure, ask before writing to production.
