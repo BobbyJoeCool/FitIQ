@@ -22,7 +22,7 @@ A private workout and progress tracker for a household of 2 to 4 people. Plan yo
 |---|---|
 | **Implemented** | Exercise library (876 exercises), reusable plans, set-by-set workout logging with rest and hold timers, history and personal records, weight and measurement charts, cardio, unit preferences, CSV export, account deletion requests, installable PWA, and a public demo account that reseeds weekly. |
 | **Tested** | Vitest unit tests (`npm test`); a two-account RLS test that checks every table, including cross-parent cases, 194 checks (`npm run test:rls`); Playwright end-to-end tests of the main flows, run in GitHub Actions against a local Supabase stack (`npm run test:e2e`) and a throwaway copy of the home server's stack (`npm run test:e2e:voyager`). |
-| **Planned** | See [`docs/future-versions.md`](docs/future-versions.md): stretching (FV-1), offline workout logging with sync (FV-2), moving the backend to the home server (FV-3). |
+| **Planned** | See [`docs/future-versions.md`](docs/future-versions.md): stretching (FV-1), offline workout logging with sync (FV-2). |
 
 ## What it does
 
@@ -95,7 +95,7 @@ scripts/backup.sh dump voyager    # back up the server first
 npm run db:push:voyager           # apply new migrations to the server
 ```
 
-The last two need the SSH tunnel to the server open and `deploy/voyager/local.env` filled in ([runbook, step 5](deploy/voyager/README.md#5-create-fitiqs-tables)). Until the hosted Supabase project is retired (#89), `npm run db:push` applies migrations there.
+The last two need the SSH tunnel to the server open and `deploy/voyager/local.env` filled in ([runbook, step 5](deploy/voyager/README.md#5-create-fitiqs-tables)).
 
 `npx supabase status` prints the local URL and publishable key for a local `.env`. Local auth mirrors the server's rules: signups are off, so create local users in Studio (<http://127.0.0.1:54323>) or with the local admin API. No hand-made schema edits on the server: if it isn't in a migration, it doesn't exist.
 
@@ -112,8 +112,6 @@ Run it against the server before every rollout, and never put real family data i
 
 ### Production setup (one time, owner only)
 
-FitIQ's backend moves to the home server with version 1.6.0. Until that cutover (#89), the live site uses a hosted Supabase project.
-
 1. **Backend:** follow [`deploy/voyager/README.md`](deploy/voyager/README.md). It covers the four containers, their secrets, the migrations, and the Cloudflare Tunnel route for `https://fitiq-api.bobbyjoecool.dev`. The secret key and database password stay in the server's `.env` and a password manager.
 2. **Repo variables** (Settings > Secrets and variables > Actions > Variables, not secrets, since both values are public): `VITE_SUPABASE_URL` is the API address, and `VITE_SUPABASE_PUBLISHABLE_KEY` is `ANON_KEY` from the server's `.env`. Never use `SERVICE_ROLE_KEY`. The workflows read both.
 3. **GitHub Pages:** Settings > Pages > Source: *GitHub Actions*.
@@ -121,9 +119,8 @@ FitIQ's backend moves to the home server with version 1.6.0. Until that cutover 
 5. **Accounts:** follow [`docs/accounts.md`](docs/accounts.md). Each account is created on the server with a temporary password. A profile row is created automatically with imperial units.
 6. **Backups:** follow [`docs/backup-restore.md`](docs/backup-restore.md).
 
-### Deploys and keep-alive
+### Deploys
 
 - `.github/workflows/ci.yml` runs lint, format check, typecheck, unit and component tests, and a build on every pull request and push to `main`, plus Playwright jobs against a local Supabase stack started from the migrations and a throwaway copy of the server's stack.
 - `.github/workflows/deploy.yml` builds and publishes to GitHub Pages on every push to `main`.
 - `.github/workflows/demo-reseed.yml` reseeds the demo account every Monday, once its variable and secret are set.
-- `.github/workflows/keepalive.yml` runs a tiny database query (`keepalive()`) three times a day, in one daily run, so the free Supabase project isn't paused. Supabase pauses Free-plan projects after a week without enough database activity, and says a few requests a day are typically enough ([Supabase docs](https://supabase.com/docs/guides/platform/free-project-pausing), checked 2026-12-30). It can also be run by hand from the Actions tab.

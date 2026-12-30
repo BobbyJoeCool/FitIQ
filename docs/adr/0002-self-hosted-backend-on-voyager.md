@@ -1,6 +1,6 @@
 # 2. Self-hosted backend on Voyager
 
-- **Status:** Accepted, 2026-12-02 (FV-3, #84). Takes effect with the cutover in 1.6.0 (#89).
+- **Status:** Accepted, 2026-12-02 (FV-3, #84). In effect since 1.6.0 (#89).
 - **Context:** v1 ran on a hosted Supabase project on the Free plan. That plan pauses projects with little activity, has quotas, and has no backups to download. In late November 2026 the project was paused and the app was down until it was resumed. plan.md section 5 kept the backend portable for this move, and there is now a home server (Voyager) to move to.
 
 ## Decision

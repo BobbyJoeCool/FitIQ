@@ -4,7 +4,7 @@ export type ConnectionStatus = { ok: true; serverTime: string } | { ok: false; m
 
 /**
  * Proves the app can reach the database by calling the `keepalive()` SQL
- * function (supabase/migrations). The daily keep-alive workflow calls the same function.
+ * function (supabase/migrations). It reads no table and returns only the server time.
  */
 export async function checkConnection(): Promise<ConnectionStatus> {
   try {
