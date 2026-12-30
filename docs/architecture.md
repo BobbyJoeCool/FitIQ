@@ -24,7 +24,7 @@ flowchart LR
   UI -- "queries with the user's JWT<br/>(publishable key)" --> API
   API --> DB
   CI -- build and publish --> Pages
-  CI -- "keep-alive, twice a week" --> API
+  CI -- "keep-alive, daily" --> API
 ```
 
 ## Frontend
@@ -80,7 +80,7 @@ Unit preferences come from a profile context. Every stored value keeps its own u
 
 - **CI** (`ci.yml`): lint, format, typecheck, unit and component tests, and a build; plus Playwright against `supabase start`.
 - **Deploy** (`deploy.yml`): every push to `main` builds and publishes to Pages. Migrations are pushed separately with `npm run db:push`, so the database changes only when the owner says so.
-- **Keep-alive** (`keepalive.yml`): a tiny `keepalive()` RPC twice a week, so the free project isn't paused.
+- **Keep-alive** (`keepalive.yml`): a tiny `keepalive()` RPC, three calls in one daily run, so the free project isn't paused.
 - **Demo data** (`demo-reseed.yml`, optional): reseeds the public demo account weekly.
 - **Backups:** the Free plan has none you can download, so `scripts/backup.sh` dumps the hosted database and restores it locally ([backup-restore.md](backup-restore.md)).
 
