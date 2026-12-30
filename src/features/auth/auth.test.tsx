@@ -1,9 +1,9 @@
-import { screen } from '@testing-library/react'
+import { act, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as data from '../../lib/data'
 import { renderRoute } from '../../test/renderRoute'
-import { DEMO_LOGIN } from './demo'
+import { DEMO_LOGIN, isDemoAccount } from './demo'
 
 vi.mock('../../lib/data')
 
@@ -83,7 +83,7 @@ describe('auth states', () => {
   })
 
   it('signs out back to the sign-in screen', async () => {
-    vi.mocked(data.getCurrentUser).mockResolvedValue(alex)
+    vi.mocked(data.getCurrentUser).mockResolvedValueOnce(alex).mockResolvedValue(null)
     vi.mocked(data.signOut).mockResolvedValue()
     const user = userEvent.setup()
     const { router } = renderRoute('/settings')
@@ -148,11 +148,50 @@ describe('the demo', () => {
   })
 
   it("signs out only this visitor, not everyone's demo", async () => {
-    vi.mocked(data.getCurrentUser).mockResolvedValue(demo)
+    vi.mocked(data.getCurrentUser).mockResolvedValueOnce(demo).mockResolvedValue(null)
     vi.mocked(data.signOut).mockResolvedValue()
     renderRoute('/settings')
     await userEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
     await screen.findByRole('button', { name: 'Sign in' })
     expect(data.signOut).toHaveBeenLastCalledWith('local')
+  })
+
+  it('starts on the dashboard, not on a private screen the visitor first asked for', async () => {
+    vi.mocked(data.getCurrentUser).mockResolvedValue(null)
+    vi.mocked(data.signIn).mockResolvedValue(demo)
+    const { router } = renderRoute('/plans/someone-elses-plan')
+    await userEvent.click(await screen.findByRole('button', { name: 'Try the demo' }))
+    expect(await screen.findByRole('heading', { name: /^Hi, / })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/')
+  })
+
+  it('keeps a visitor who comes back before the sign-out has finished', async () => {
+    let announce: Parameters<typeof data.onAuthChange>[0] = () => {}
+    vi.mocked(data.onAuthChange).mockImplementation((listener) => {
+      announce = listener
+      return () => {}
+    })
+    let finishSignOut = () => {}
+    vi.mocked(data.signOut).mockReturnValue(new Promise((resolve) => (finishSignOut = resolve)))
+    vi.mocked(data.getCurrentUser).mockResolvedValue(demo)
+    vi.mocked(data.signIn).mockResolvedValue(demo)
+    renderRoute('/settings')
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
+
+    // Supabase says the session is gone while its request is still on the way.
+    act(() => announce(null))
+    await userEvent.click(await screen.findByRole('button', { name: 'Try the demo' }))
+    expect(await screen.findByRole('heading', { name: /^Hi, / })).toBeInTheDocument()
+    await act(async () => finishSignOut())
+    expect(screen.getByRole('heading', { name: /^Hi, / })).toBeInTheDocument()
+  })
+
+  it.each([
+    [DEMO_LOGIN.email, true],
+    [DEMO_LOGIN.email.toUpperCase(), true],
+    ['demo@example.org', false],
+    [undefined, false],
+  ])('recognizes only the demo account: %s', (email, expected) => {
+    expect(isDemoAccount(email)).toBe(expected)
   })
 })

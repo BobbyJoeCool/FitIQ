@@ -22,7 +22,9 @@ export function SignInPage() {
   // Which of the two ways in is under way, if any.
   const [busy, setBusy] = useState<'form' | 'demo' | null>(null)
 
-  if (user) return <Navigate to={from} replace />
+  // The demo always starts on the dashboard: the screen asked for could be a plan
+  // or workout that belongs to another account.
+  if (user) return <Navigate to={busy === 'demo' ? '/' : from} replace />
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -43,7 +45,7 @@ export function SignInPage() {
     setBusy('demo')
     try {
       await signIn(DEMO_LOGIN.email, DEMO_LOGIN.password)
-      navigate(from, { replace: true })
+      navigate('/', { replace: true })
     } catch {
       // Not the real message: "wrong password" would make no sense here.
       setError(DEMO_ERROR)

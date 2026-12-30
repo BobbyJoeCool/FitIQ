@@ -15,5 +15,5 @@ export const DEMO_ERROR = "The demo isn't available right now. Try again in a fe
  * @returns True for the demo account.
  */
 export function isDemoAccount(email: string | undefined): boolean {
-  return /^demo@/i.test(email ?? '')
+  return email?.toLowerCase() === DEMO_LOGIN.email
 }
