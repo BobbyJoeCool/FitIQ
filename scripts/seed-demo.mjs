@@ -16,7 +16,9 @@
  */
 import { createClient } from '@supabase/supabase-js'
 
+// DEMO_CATALOG_URL lets the browser tests use a small local copy instead of the CDN.
 const CATALOG_URL =
+  process.env.DEMO_CATALOG_URL ??
   'https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/dist/exercises.json'
 const DAY = 86_400_000
 
@@ -407,7 +409,8 @@ async function main() {
   }
   must(await db.from('cardio_sessions').insert(cardio), 'cardio')
 
-  await db.auth.signOut()
+  // Only this script's own session: the default would sign out every demo visitor.
+  await db.auth.signOut({ scope: 'local' })
   console.log(
     `Done: ${PLANS.length} plans, ${sessions.length} workouts, ${sets.length} sets, ${weighIns.length} weigh-ins, ${measurements.length} measurements, ${cardio.length} cardio sessions.`,
   )
