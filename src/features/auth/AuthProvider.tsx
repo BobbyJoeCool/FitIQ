@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import * as data from '../../lib/data'
 import { AuthContext, type AuthState } from './AuthContext'
+import { isDemoAccount } from './demo'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthState['user']>(undefined)
@@ -29,9 +30,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const signOut = useCallback(async () => {
-    await data.signOut()
+    // Many visitors share the demo account, so signing out of it ends only this
+    // visitor's session. For everyone else it ends the account's sessions everywhere.
+    await data.signOut(isDemoAccount(user?.email) ? 'local' : 'global')
     setUser(null)
-  }, [])
+  }, [user])
 
   const value = useMemo(() => ({ user, signIn, signOut }), [user, signIn, signOut])
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

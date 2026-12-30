@@ -35,8 +35,14 @@ export async function signIn(email: string, password: string): Promise<AuthUser>
   return user
 }
 
-export async function signOut(): Promise<void> {
-  const { error } = await getSupabase().auth.signOut()
+/**
+ * Signs out, on this device or on all of the account's devices.
+ *
+ * @param scope - `global` ends every session the account has; `local` only this one.
+ * @throws {DataError} If the session can't be ended.
+ */
+export async function signOut(scope: 'global' | 'local' = 'global'): Promise<void> {
+  const { error } = await getSupabase().auth.signOut({ scope })
   if (error) throw new DataError(error.message)
 }
 

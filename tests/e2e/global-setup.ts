@@ -1,7 +1,7 @@
 import { USERS } from './support'
 
 /**
- * Creates the two local test users if they don't exist yet, through the auth
+ * Creates the local test users if they don't exist yet, through the auth
  * service's admin API. Does nothing without an admin key: scripts/test-voyager-stack.sh
  * makes the users itself, because the server's gateway blocks that API.
  *

@@ -38,6 +38,7 @@ Copy this block under **Upgrades**, give it the next number, and add a row to th
 | FV-14 | [Sound and voice cues for the hold timer](#fv-14-sound-and-voice-cues-for-the-hold-timer) | Done in 1.2.0 (#74) | 1.1.0 hold timer (done) |
 | FV-15 | [Share plans as JSON files: export and import](#fv-15-share-plans-as-json-files-export-and-import) | Done in 1.3.0 (#75) | Phase 4 (done) |
 | FV-16 | [Body composition measurements, and choosing what you track](#fv-16-body-composition-measurements-and-choosing-what-you-track) | Proposed | Phase 6 measurements (done) |
+| FV-17 | [A demo without an account](#fv-17-a-demo-without-an-account) | Idea | None; more useful after FV-3 |
 | FV-8 | [Not planned: nutrition, wearables, AI plans, native apps](#fv-8-not-planned) | Not planned | None |
 
 ## Upgrades
@@ -454,6 +455,20 @@ Both modes:
   - Should a hidden type that has past entries still show on Progress charts, or be hidden there too? Proposed: hidden everywhere, with a note in Settings that the data is kept.
   - Should body water also be allowed as a percentage, since some scales only give a %? Proposed: mass only, as requested, and revisit if a scale needs it.
 - **Source:** Bob, 2026-11-13.
+
+### FV-17. A demo without an account
+
+- **Status:** Idea (requested 2026-12-30)
+- **Why:** the one-tap demo (1.5.6, #95) signs every visitor in to one shared account. Visitors see each other's changes until the weekly reset, anyone could change the account's password through the API and break the demo, and it's down whenever the server is. After FV-3 it also means strangers have a working account on the home server.
+- **What:**
+  - `/demo` and **Try the demo** open the app with made-up data kept only in the visitor's browser. It never contacts the server.
+  - Each visitor gets their own copy. It's gone when they leave, or when they choose to start over.
+  - Everything works as it does for a real account: plans, workouts, history, progress, cardio and settings. Password changes and account deletion stay hidden.
+  - The shared demo account and its weekly reseed workflow are removed.
+- **How** (a sketch, to settle when it's scheduled): a second version of `src/lib/data/` that reads and writes browser memory, chosen when the demo opens. Components don't change, because all of them already go through that layer. It has to copy what the database does on its own: `start_workout`, reordering, and the ownership and delete rules. `scripts/seed-demo.mjs` already builds the made-up data and could be shared.
+- **Depends on:** none. It's more useful once the backend is on the home server (FV-3).
+- **Data and security:** no schema change, and it removes a public login. The main cost is keeping two versions of the data layer in step, so both should pass the same tests.
+- **Source:** Bob, 2026-12-30.
 
 ### FV-8. Not planned
 

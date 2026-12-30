@@ -14,7 +14,7 @@ A private workout and progress tracker for a household of 2 to 4 people. Plan yo
 
 **Live:** [fitiq.bobbyjoecool.dev](https://fitiq.bobbyjoecool.dev)
 
-Sign in with the shared demo account: **`demo@bobbyjoecool.dev`** / **`try-fitiq-demo`**. It's filled with about eight weeks of made-up workouts, weigh-ins, and cardio, and resets every week. Real family accounts are private: nobody, including the demo, can see anyone else's data.
+**Demo:** [fitiq.bobbyjoecool.dev/demo](https://fitiq.bobbyjoecool.dev/demo) opens it straight away, with no login to type. It's filled with about eight weeks of made-up workouts, weigh-ins, and cardio, and resets every week. Real family accounts are private: nobody, including the demo, can see anyone else's data.
 
 ## Status
 

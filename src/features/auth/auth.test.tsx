@@ -3,10 +3,12 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as data from '../../lib/data'
 import { renderRoute } from '../../test/renderRoute'
+import { DEMO_LOGIN } from './demo'
 
 vi.mock('../../lib/data')
 
 const alex = { id: 'user-a', email: 'a@example.com' }
+const demo = { id: 'user-demo', email: DEMO_LOGIN.email }
 
 beforeEach(() => {
   vi.mocked(data.onAuthChange).mockReturnValue(() => {})
@@ -90,11 +92,67 @@ describe('auth states', () => {
 
     expect(await screen.findByRole('button', { name: 'Sign in' })).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/sign-in')
+    expect(data.signOut).toHaveBeenCalledWith('global')
   })
 
   it('a signed-in user visiting sign-in goes to the dashboard', async () => {
     vi.mocked(data.getCurrentUser).mockResolvedValue(alex)
     renderRoute('/sign-in')
     expect(await screen.findByRole('heading', { name: 'Hi, a@example.com' })).toBeInTheDocument()
+  })
+})
+
+describe('the demo', () => {
+  it('opens with one tap on the sign-in screen', async () => {
+    vi.mocked(data.getCurrentUser).mockResolvedValue(null)
+    vi.mocked(data.signIn).mockResolvedValue(demo)
+    renderRoute('/sign-in')
+    await userEvent.click(await screen.findByRole('button', { name: 'Try the demo' }))
+    expect(await screen.findByRole('heading', { name: /^Hi, / })).toBeInTheDocument()
+    expect(data.signIn).toHaveBeenCalledWith(DEMO_LOGIN.email, DEMO_LOGIN.password)
+  })
+
+  it('explains when it cannot be opened, and leaves the form usable', async () => {
+    vi.mocked(data.getCurrentUser).mockResolvedValue(null)
+    vi.mocked(data.signIn).mockRejectedValue(new Error('That email and password do not match.'))
+    renderRoute('/sign-in')
+    await userEvent.click(await screen.findByRole('button', { name: 'Try the demo' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent("The demo isn't available")
+    expect(screen.getByRole('button', { name: 'Try the demo' })).toBeEnabled()
+  })
+
+  it('opens from /demo, signing in once', async () => {
+    vi.mocked(data.getCurrentUser).mockResolvedValue(null)
+    vi.mocked(data.signIn).mockClear().mockResolvedValue(demo)
+    const { router } = renderRoute('/demo')
+    expect(await screen.findByRole('heading', { name: /^Hi, / })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/')
+    expect(data.signIn).toHaveBeenCalledOnce()
+  })
+
+  it('offers a retry when /demo fails', async () => {
+    vi.mocked(data.getCurrentUser).mockResolvedValue(null)
+    vi.mocked(data.signIn).mockRejectedValueOnce(new Error('down')).mockResolvedValue(demo)
+    renderRoute('/demo')
+    expect(await screen.findByRole('alert')).toHaveTextContent("The demo isn't available")
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByRole('heading', { name: /^Hi, / })).toBeInTheDocument()
+  })
+
+  it('leaves someone who is already signed in on their own account', async () => {
+    vi.mocked(data.getCurrentUser).mockResolvedValue(alex)
+    vi.mocked(data.signIn).mockClear()
+    renderRoute('/demo')
+    expect(await screen.findByRole('heading', { name: 'Hi, a@example.com' })).toBeInTheDocument()
+    expect(data.signIn).not.toHaveBeenCalled()
+  })
+
+  it("signs out only this visitor, not everyone's demo", async () => {
+    vi.mocked(data.getCurrentUser).mockResolvedValue(demo)
+    vi.mocked(data.signOut).mockResolvedValue()
+    renderRoute('/settings')
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
+    await screen.findByRole('button', { name: 'Sign in' })
+    expect(data.signOut).toHaveBeenLastCalledWith('local')
   })
 })
