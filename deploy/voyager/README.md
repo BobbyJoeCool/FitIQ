@@ -16,6 +16,9 @@ Everything needed to run FitIQ's backend on the home server (Voyager): a trimmed
 | `db-roles.sql` | Gives the auth and REST containers their database passwords, once, on first start |
 | `.env.example` | Every setting, with a comment on each. The real `.env` exists only on the server |
 | `make-keys.mjs` | Creates the signing secret and API keys, on the server |
+| `local.env.example` | Settings for the laptop: the SSH tunnel's port and the database password |
+
+Two more scripts live in `scripts/`: `voyager-user.sh` manages accounts on the server, and `backup.sh` backs up and restores from the laptop.
 
 Each block below says where it runs: **[SERVER]** is a terminal on Voyager (`ssh voyager`), **[LAPTOP]** is the root of this repo.
 
@@ -41,7 +44,7 @@ Expect Compose v2, a network called `web` with the tunnel running on it, several
 
 ```bash
 ssh voyager mkdir -p apps/fitiq
-rsync -av deploy/voyager/{compose.yaml,kong.yml,db-roles.sql,.env.example,make-keys.mjs} voyager:apps/fitiq/
+rsync -av deploy/voyager/{compose.yaml,kong.yml,db-roles.sql,.env.example,make-keys.mjs} scripts/voyager-user.sh voyager:apps/fitiq/
 ```
 
 ### 3. Create the secrets
@@ -80,9 +83,10 @@ Expect four containers, all `(healthy)`. If one isn't, look at `docker compose l
 ssh -N -L 15434:localhost:5434 voyager
 ```
 
-In a second terminal, with the database password in `deploy/voyager/local.env`:
+In a second terminal, copy the settings file and put the database password (`POSTGRES_PASSWORD` from the server's `.env`) in it. The scripts read it from there, so it never goes on a command line.
 
 ```bash
+(umask 077; cp deploy/voyager/local.env.example deploy/voyager/local.env)
 npm run db:push:voyager
 ```
 
@@ -117,6 +121,23 @@ Expect a **401**: the request reached the gateway, which refused it for having n
 | Apply a change to `.env` or `compose.yaml` | `docker compose up -d --wait` |
 | Apply a change to `kong.yml` | `docker compose up -d --force-recreate --wait kong` |
 | Open a database prompt | `docker compose exec db psql -U postgres` |
+| List accounts and deletion requests | `./voyager-user.sh list` |
+| Add an account | `./voyager-user.sh add person@example.com` |
+| Set a new password (signs them out everywhere) | `./voyager-user.sh reset person@example.com` |
+| Delete an account and all its data | `./voyager-user.sh remove person@example.com` |
+
+`add` and `reset` print a temporary password once. Add `--ask` to type one instead.
+
+**[LAPTOP]**, with the SSH tunnel from step 5 open:
+
+| Task | Command |
+| --- | --- |
+| Back up | `scripts/backup.sh dump voyager` |
+| Count rows | `scripts/backup.sh counts voyager` |
+| Apply new migrations (back up first) | `npm run db:push:voyager` |
+| **Replace everything** with a dump | `scripts/backup.sh restore-voyager backups/<folder>` |
+
+`restore-voyager` asks for the word `voyager` first. It swaps the data in one step, so a failed restore leaves the old data in place.
 
 **Never run `docker compose down -v`.** The `-v` deletes the database.
 
