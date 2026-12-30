@@ -107,6 +107,8 @@ If the server itself is gone, set up the stack on another machine with the [runb
 
 Before 1.6.0, FitIQ's data lived in a hosted Supabase project on the Free plan, which has no backups to download. The project is kept as a fallback for 30 days after the move, then paused and deleted (#89). Nothing logged since the move is in it.
 
+To go back to it, resume the project in the Supabase dashboard if it's paused, and wait until it answers. Only then set the two `VITE_SUPABASE_*` repo variables to its URL and publishable key, and run the deploy workflow.
+
 ```sh
 scripts/backup.sh dump remote    # needs the Supabase CLI linked to the project
 ```
