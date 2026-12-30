@@ -1,17 +1,19 @@
 name: Supabase keep-alive
 
 # Supabase pauses Free-plan projects that have too little database activity
-# over a week (checked 2026-11-08):
+# over a week. Their docs say a few requests a day are typically enough
+# (checked 2026-12-30):
 # https://supabase.com/docs/guides/platform/free-project-pausing
 # A paused project can be restored from the dashboard, but the app is down
-# until then. This job runs one real database query a week: the keepalive()
+# until then. This job runs three real database queries a day: the keepalive()
 # SQL function from supabase/migrations/20261108000000_foundation.sql, which
 # reads no table and returns only the server time.
 
 on:
   schedule:
-    # Mondays and Thursdays 14:17 UTC: twice a week leaves margin if one run fails.
-    - cron: '17 14 * * 1,4'
+    # Every day at 14:17 UTC. Twice a week wasn't enough: the project was
+    # paused around the end of November 2026 while those runs were passing.
+    - cron: '17 14 * * *'
   workflow_dispatch:
 
 permissions:
@@ -30,10 +32,14 @@ jobs:
             echo "::error::Set the VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY repo variables."
             exit 1
           fi
-          status=$(curl -sS -o response.json -w '%{http_code}' --retry 3 --retry-all-errors \
-            -X POST "$SUPABASE_URL/rest/v1/rpc/keepalive" \
-            -H "apikey: $SUPABASE_KEY" \
-            -H "Content-Type: application/json" \
-            -d '{}')
-          echo "HTTP $status: $(cat response.json)"
-          [ "$status" = "200" ]
+          # Three queries, because Supabase asks for "a few" a day, not one.
+          # Any answer other than 200 fails the run, so GitHub reports it.
+          for attempt in 1 2 3; do
+            status=$(curl -sS -o response.json -w '%{http_code}' --retry 3 --retry-all-errors \
+              -X POST "$SUPABASE_URL/rest/v1/rpc/keepalive" \
+              -H "apikey: $SUPABASE_KEY" \
+              -H "Content-Type: application/json" \
+              -d '{}')
+            echo "Query $attempt: HTTP $status: $(cat response.json)"
+            [ "$status" = "200" ] || exit 1
+          done
