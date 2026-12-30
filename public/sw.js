@@ -9,12 +9,9 @@
  * - Supabase and everything else: never cached. No workout data is stored here;
  *   offline logging is out of scope for v1 (plan.md section 10).
  */
-// Raise the shell's version whenever one of SHELL_FILES changes, such as an icon.
-const SHELL = 'fitiq-shell-v3'
-// Kept separate from the shell's version: built files have a hash in their name,
-// so old copies are never wrong. Emptying this cache would leave an installed app
-// blank if it went offline before loading its files again.
-const ASSETS = 'fitiq-assets-v2'
+const VERSION = 'v2'
+const SHELL = `fitiq-shell-${VERSION}`
+const ASSETS = `fitiq-assets-${VERSION}`
 const CATALOG = 'fitiq-catalog-v1'
 const KEEP = [SHELL, ASSETS, CATALOG]
 const scope = self.registration.scope
@@ -27,10 +24,7 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(SHELL)
-      // "reload" skips the browser's own cache, which could still hold an old icon.
-      .then((cache) =>
-        cache.addAll(SHELL_FILES.map((url) => new Request(url, { cache: 'reload' }))),
-      )
+      .then((cache) => cache.addAll(SHELL_FILES))
       .then(() => self.skipWaiting()),
   )
 })
