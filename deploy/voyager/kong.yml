@@ -1,0 +1,56 @@
+# Kong's routes: the only way into FitIQ's backend from outside.
+# compose.yaml replaces the __PLACEHOLDERS__ from .env when Kong starts.
+_format_version: '3.0'
+
+# The anon key is the only one accepted here. The service-role key is left out
+# on purpose: it's used only inside the Docker network, never over the internet.
+consumers:
+  - username: anon
+    keyauth_credentials:
+      - key: __ANON_KEY__
+
+plugins:
+  # Only FitIQ's own site may call the API from a browser. Allowed request
+  # headers aren't listed, so Kong accepts whichever ones the browser asks for.
+  - name: cors
+    config:
+      origins: [__CORS_ORIGINS__]
+      exposed_headers: [Content-Range, X-Supabase-Api-Version]
+      credentials: false
+      max_age: 3600
+
+services:
+  # Account administration is only for scripts on the server, which call GoTrue
+  # directly. Kong picks the longest matching path, so this wins over /auth/v1/.
+  - name: auth-admin-blocked
+    url: http://fitiq-auth:9999/admin
+    routes:
+      - name: auth-admin-blocked
+        paths: [/auth/v1/admin]
+    plugins:
+      - name: request-termination
+        config:
+          status_code: 403
+          message: Not available here.
+
+  - name: auth
+    url: http://fitiq-auth:9999/
+    routes:
+      - name: auth
+        strip_path: true
+        paths: [/auth/v1/]
+    plugins:
+      - name: key-auth
+        config:
+          key_names: [apikey]
+
+  - name: rest
+    url: http://fitiq-rest:3000/
+    routes:
+      - name: rest
+        strip_path: true
+        paths: [/rest/v1/]
+    plugins:
+      - name: key-auth
+        config:
+          key_names: [apikey]

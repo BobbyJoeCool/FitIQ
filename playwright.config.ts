@@ -5,6 +5,16 @@ import { defineConfig, devices } from '@playwright/test'
  * End-to-end tests (step 8.1) against the LOCAL Supabase stack only, built
  * from the migrations. No real data: the suite creates its own test users.
  * Start the stack first: `npm run db:start`.
+ *
+ * `npm run test:e2e:voyager` runs the same tests against a throwaway copy of the
+ * server's stack, by setting E2E_API_URL, E2E_PUBLISHABLE_KEY and E2E_PORT.
+ */
+
+/**
+ * Reads the Supabase CLI stack's address and keys. Runs `supabase status`.
+ *
+ * @returns The settings it prints, by name.
+ * @throws If the stack isn't running.
  */
 function localStack(): Record<string, string> {
   let out: string
@@ -25,16 +35,22 @@ function localStack(): Record<string, string> {
   )
 }
 
-const stack = localStack()
+// With an address already given, there's no CLI stack to ask. That also leaves
+// E2E_SECRET_KEY unset, so global setup doesn't try to create the users.
+const stack: Record<string, string | undefined> = process.env.E2E_API_URL
+  ? { API_URL: process.env.E2E_API_URL, PUBLISHABLE_KEY: process.env.E2E_PUBLISHABLE_KEY }
+  : localStack()
 if (!/^http:\/\/(127\.0\.0\.1|localhost)/.test(stack.API_URL ?? '')) {
   throw new Error('E2E tests only run against a local stack.')
 }
 process.env.E2E_API_URL = stack.API_URL
 process.env.E2E_PUBLISHABLE_KEY = stack.PUBLISHABLE_KEY ?? stack.ANON_KEY
-// Local-only admin key, used by global setup to create the test users.
-process.env.E2E_SECRET_KEY = stack.SECRET_KEY ?? stack.SERVICE_ROLE_KEY
+// Local-only admin key, used by global setup to create the test users. Set only
+// when there is one: Node turns undefined into the text "undefined".
+const secretKey = stack.SECRET_KEY ?? stack.SERVICE_ROLE_KEY
+if (secretKey) process.env.E2E_SECRET_KEY = secretKey
 
-const PORT = 4174
+const PORT = Number(process.env.E2E_PORT ?? 4174)
 
 export default defineConfig({
   testDir: 'tests/e2e',

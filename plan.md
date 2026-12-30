@@ -6,7 +6,7 @@ A private workout and progress tracker for a household of 2 to 4 people. Family 
 
 | Decision | Choice |
 |---|---|
-| Backend | Supabase (free tier) for Auth and PostgreSQL. May move to the home MacBook server later. |
+| Backend | Self-hosted Supabase (Auth and PostgreSQL) on the home server from 1.6.0 (section 5). v1 used Supabase's hosted free tier. |
 | Frontend hosting | GitHub Pages (static files only) |
 | Audience | Family first, portfolio second |
 | Offline | Installable PWA, online-only logging in v1 |
@@ -41,7 +41,7 @@ Public profiles, social features, nutrition, wearables, AI-generated plans, cust
 | Styling | CSS Modules or plain CSS with shared design tokens |
 | Routing | React Router (see the GitHub Pages note in section 4) |
 | Hosting | GitHub Pages, deployed by GitHub Actions |
-| Auth and DB | Supabase Auth and PostgreSQL with Row Level Security |
+| Auth and DB | Supabase Auth and PostgreSQL with Row Level Security, self-hosted (section 5) |
 | Exercise images | Loaded from the pinned Free Exercise DB commit on jsDelivr, not committed to the repo |
 | Exercise videos | External links or embeds, never hosted by FitIQ |
 | Unit/component tests | Vitest, React Testing Library |
@@ -52,27 +52,31 @@ GitHub Pages serves static files only. The browser talks to Supabase directly ov
 ## 4. Hosting constraints to plan around
 
 1. **Public repo required.** GitHub Pages on a free account needs a public repository. That fits the portfolio goal, but it means no secrets in the repo, ever, and media licensing matters more (section 7).
-2. **Supabase pauses inactive free projects** after roughly a week. Add a scheduled GitHub Actions job (weekly) that makes a lightweight request to the project so it stays active. Verify the current inactivity rules before launch.
+2. **Supabase pauses inactive free projects** after roughly a week. This applies only until the hosted project is retired (section 5). Add a scheduled GitHub Actions job (weekly) that makes a lightweight request to the project so it stays active. Verify the current inactivity rules before launch.
 3. **SPA routing on Pages.** Refreshing a nested route returns a 404 on static hosting. Use a `404.html` redirect fallback or a hash router. Test refresh on nested routes.
 4. **Vite `base`** must match the Pages URL. With the custom domain `fitiq.bobbyjoecool.dev` the app lives at `/`. The deploy workflow reads the base path from GitHub's Pages config, so the build also works at `bobbyjoecool.github.io/FitIQ/` before the domain is live. Confirm images and routes work on the deployed URL, not just locally.
-5. **Auth redirect URLs.** Add `https://fitiq.bobbyjoecool.dev` and `http://localhost:5173` to Supabase's allowed redirect list.
+5. **Auth redirect URLs.** Add `https://fitiq.bobbyjoecool.dev` and `http://localhost:5173` to Supabase's allowed redirect list. On the server that's `ADDITIONAL_REDIRECT_URLS` in `.env`; add the local address only while testing against it.
 6. **Custom domain.** A `CNAME` DNS record `fitiq` → `bobbyjoecool.github.io`, the domain set in the repo's Pages settings, and HTTPS enforced. With Actions-based deploys the domain lives in repo settings, not a `CNAME` file.
 
-## 5. Keeping the backend portable
+## 5. Self-hosted backend
 
-The MacBook move should stay cheap. To keep it that way:
+Auth and Postgres run on the home server (Voyager) from version 1.6.0: a trimmed self-hosted Supabase with four containers (Postgres, GoTrue, PostgREST, and Kong as the gateway). v1 ran on a hosted Supabase project. The decision and its costs are in [ADR 0002](docs/adr/0002-self-hosted-backend-on-voyager.md), and the runbook is [`deploy/voyager/README.md`](deploy/voyager/README.md).
 
-- Write all schema changes as plain SQL migrations in `supabase/migrations/`. No undocumented dashboard edits.
+- **The frontend stays on GitHub Pages.** Family members use FitIQ outside the house and their browsers call the backend directly, so it's published over HTTPS at `https://fitiq-api.bobbyjoecool.dev` through a Cloudflare Tunnel. Only the gateway has a route. The database never does.
+- **The app's code didn't change**, only the two `VITE_SUPABASE_*` values.
+- **The owner patches and backs up the server** ([`docs/backup-restore.md`](docs/backup-restore.md)).
+
+The rules that made the move cheap still apply. They keep the stack small and the next move easy:
+
+- Write all schema changes as plain SQL migrations in `supabase/migrations/`, and apply them with `npm run db:push:voyager`. No undocumented edits on the server.
 - Keep RLS policies in those migrations.
 - Put all Supabase calls behind a thin data layer (`src/lib/data/`), not scattered through components.
-- Avoid Supabase-only features (Edge Functions, Storage, Realtime) in v1. Auth, Postgres, and the auto-generated API are all available in self-hosted Supabase.
-- Document the export and restore procedure (Phase 8) and test a restore into a local Postgres once.
-
-**What the move looks like.** The frontend stays on GitHub Pages; only Auth and Postgres move to the home server. Family members will use FitIQ outside the house, and their browsers talk to the backend directly, so the self-hosted backend must be reachable from the internet over HTTPS with a valid certificate (a page served over HTTPS cannot call an `http://` API). That means a public hostname such as `api.bobbyjoecool.dev` plus a tunnel or reverse proxy (for example Cloudflare Tunnel), with the server patched and backed up. The frontend change is then only the two `VITE_SUPABASE_*` values. This is post-v1 work.
+- Avoid Supabase-only features (Edge Functions, Storage, Realtime). The server doesn't run them.
+- Keep the backup and restore procedure documented and tested.
 
 ## 6. Accounts, privacy, and security
 
-- Disable public signups in Supabase. The owner creates or invites each family member.
+- Public signups are off. The owner creates each account with `scripts/voyager-user.sh` on the server ([`docs/accounts.md`](docs/accounts.md)).
 - **Fully private in v1.** Each user can read and write only their own profile, plans, sessions, sets, weight, measurements, cardio records, and custom exercises. No family member can see another's data. Opt-in sharing is a later version and will need its own RLS design.
 - The shared exercise catalog is not in the database in v1 (section 7), so there is no shared table for the client to write to. Custom exercises are readable and writable only by their creator.
 - **RLS on every user-owned table.** Add `user_id` to child tables (`workout_session_exercises`, `workout_sets`, `workout_plan_exercises`) and use `auth.uid() = user_id` on all of them. Checking ownership through parent joins on every query is slower and easier to get wrong.
@@ -160,16 +164,16 @@ Offline workout entry (local queue, conflict handling, retry) is a later milesto
 
 ## 11. Cost
 
-Target: $0/month. GitHub Pages, Supabase Free, external video links, and the exercise catalog served free from jsDelivr. The custom domain uses the existing `bobbyjoecool.dev` registration.
+Target: $0/month. GitHub Pages, the home server the household already runs, external video links, and the exercise catalog served free from jsDelivr. The custom domain uses the existing `bobbyjoecool.dev` registration.
 
-Protecting the quota:
+Keeping the server's load small:
 
-- Text and numbers only in Postgres. No videos in Supabase.
+- Text and numbers only in Postgres. No videos in the database.
 - Paginate histories. Select only needed columns. No polling.
 - Cache the shared exercise catalog in the browser.
 - Compress images and lazy-load them.
 
-The free tier has storage, bandwidth, pause, and backup limits. Treat it as not the only copy of anyone's data: export periodically, keep migrations in Git, and re-verify current limits before launch.
+The server isn't the only copy of anyone's data: it's backed up nightly, copies go to another machine, and the migrations are in Git.
 
 ## 12. Repository layout
 
@@ -195,6 +199,8 @@ fitiq/
   docs/
     exercise-sources.md
     backup-restore.md
+  deploy/
+    voyager/           # the home server's stack and runbook
   tests/{unit,e2e,rls}/
   .github/workflows/{deploy.yml,keepalive.yml}
   .env.example
@@ -239,7 +245,7 @@ Each phase ends with something working and deployed.
 |---|---|
 | Must | Individual sign-in, private records, exercise search and detail, exercise images or demo links, plans, set logging, workout history, weight history, mobile layout, installable PWA |
 | Should | Body measurements, cardio and walking pad, CSV export |
-| Later | Offline logging with sync, family sharing and challenges, nutrition, wearables, self-hosted backend move (needs public HTTPS access, section 5), importing the exercise catalog into Postgres, an email sender on `bobbyjoecool.dev` so invite and reset emails reach the household, cardio items in workout plans, a hold-at-the-top option with a 3-second default release, and saving workout edits back to the plan. Tracked in [`docs/future-versions.md`](docs/future-versions.md). Shipped since v1: sound and voice cues for the hold timer (1.2.0), plan files for sharing and importing plans (1.3.0), deleting plans no workout uses (1.4.0), a default rest that exercises follow, adjust, or override (1.5.0) |
+| Later | Offline logging with sync, family sharing and challenges, nutrition, wearables, importing the exercise catalog into Postgres, an email sender on `bobbyjoecool.dev` so invite and reset emails reach the household, cardio items in workout plans, a hold-at-the-top option with a 3-second default release, and saving workout edits back to the plan. Tracked in [`docs/future-versions.md`](docs/future-versions.md). Shipped since v1: sound and voice cues for the hold timer (1.2.0), plan files for sharing and importing plans (1.3.0), deleting plans no workout uses (1.4.0), a default rest that exercises follow, adjust, or override (1.5.0). The self-hosted backend (section 5) comes with 1.6.0 |
 
 ## 16. Risks
 
@@ -247,7 +253,8 @@ Each phase ends with something working and deployed.
 |---|---|
 | Exercise media licensing | Free Exercise DB is public domain (The Unlicense), recorded in `docs/exercise-sources.md`. Media is hotlinked from the pinned commit, not redistributed from this repo. |
 | jsDelivr or the dataset disappears | Catalog is pinned to a commit and cached in the browser; sessions copy exercise names; importing into Postgres is the fallback. |
-| Supabase pausing or quota limits | Keep-alive job, usage monitoring, periodic exports, migrations in Git |
+| Home server hardware or power failure | Nightly dumps copied to another machine; the stack rebuilds on any Docker host from this repo, the saved `.env`, and one dump |
+| The API on the home server faces the internet | Only the gateway is published, through a tunnel with no open router ports; public signups off; pinned, updated images; the RLS test runs against the server |
 | RLS misconfiguration exposes data | `user_id` on every user-owned table, automated two-account test, no real data until it passes |
 | Secret leaked in public repo | Only the publishable key in the frontend, `.gitignore` for env files, secret scanning enabled on the repo |
 | Dataset or video links change | Pin the dataset commit, copy exercise names into sessions, allow replacing a video URL without touching history |

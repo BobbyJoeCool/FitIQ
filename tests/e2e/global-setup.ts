@@ -1,9 +1,16 @@
 import { USERS } from './support'
 
-/** Creates the two local test users if they don't exist yet. */
+/**
+ * Creates the two local test users if they don't exist yet, through the auth
+ * service's admin API. Does nothing without an admin key: scripts/test-voyager-stack.sh
+ * makes the users itself, because the server's gateway blocks that API.
+ *
+ * @throws If a user can't be created.
+ */
 export default async function globalSetup() {
   const api = process.env.E2E_API_URL!
-  const key = process.env.E2E_SECRET_KEY!
+  const key = process.env.E2E_SECRET_KEY
+  if (!key) return
   for (const user of Object.values(USERS)) {
     const response = await fetch(`${api}/auth/v1/admin/users`, {
       method: 'POST',

@@ -28,7 +28,7 @@ Sign in with the shared demo account: **`demo@bobbyjoecool.dev`** / **`try-fitiq
 
 ## How it's built
 
-React, TypeScript, and Vite on GitHub Pages. The browser talks straight to Supabase (Auth and Postgres), and privacy is enforced in the database: **Row Level Security on every table**, plus ownership triggers so no row can point at another person's data. A two-account RLS test checks every table, and Playwright tests the main flows in CI against a local Supabase stack. The design and its trade-offs are in **[docs/architecture.md](docs/architecture.md)**.
+React, TypeScript, and Vite on GitHub Pages. The browser talks straight to a self-hosted Supabase (Auth and Postgres) on a home server, behind a Cloudflare Tunnel, and privacy is enforced in the database: **Row Level Security on every table**, plus ownership triggers so no row can point at another person's data. A two-account RLS test checks every table, and Playwright tests the main flows in CI against a local Supabase stack. The design and its trade-offs are in **[docs/architecture.md](docs/architecture.md)**.
 
 ## Docs
 
@@ -38,8 +38,9 @@ React, TypeScript, and Vite on GitHub Pages. The browser talks straight to Supab
 - [`docs/build-plan.md`](docs/build-plan.md): phased build plan, one GitHub issue per step (tracked in [#1](https://github.com/BobbyJoeCool/FitIQ/issues/1))
 - [`docs/exercise-sources.md`](docs/exercise-sources.md): exercise data license, the pinned dataset commit, and field mapping
 - [`docs/accounts.md`](docs/accounts.md): adding, resetting, and removing accounts, and the demo account
-- [`docs/backup-restore.md`](docs/backup-restore.md): backing up the hosted database and restoring it locally
-- [`docs/adr/`](docs/adr/): architecture decisions, starting with delete behavior per table
+- [`docs/backup-restore.md`](docs/backup-restore.md): backing up the database and restoring it
+- [`deploy/voyager/`](deploy/voyager/README.md): the home server's stack, and the runbook for setting it up and running it
+- [`docs/adr/`](docs/adr/): architecture decisions: delete behavior per table, and the self-hosted backend
 - [`IMPORT-FORMATS.md`](IMPORT-FORMATS.md): the JSON import formats (plan files today), field by field, for writing a file by hand or with an AI assistant
 - [`docs/future-versions.md`](docs/future-versions.md): upgrades planned after v1
 
@@ -68,7 +69,9 @@ npm run dev             # http://localhost:5173
 | `npm run test:rls` | Two-account RLS test (see below) |
 | `npm run seed:demo` | Fill the demo account with made-up data (`scripts/demo.env`; see [accounts](docs/accounts.md#the-public-demo-account-step-91)) |
 | `npm run test:e2e` | Playwright end-to-end tests against the local Supabase stack (`npm run db:start` first) |
-| `scripts/backup.sh` | Dump the hosted or local database, restore into the local stack, count rows ([docs](docs/backup-restore.md)) |
+| `npm run test:e2e:voyager` | The same tests against a throwaway copy of the server's stack (needs Docker) |
+| `scripts/backup.sh` | Dump a database, restore it to the server or the local stack, count rows ([docs](docs/backup-restore.md)) |
+| `npm run db:push:voyager` | Apply new migrations to the server (see below) |
 
 All database access goes through `src/lib/data/`. Components never import Supabase directly.
 
@@ -80,11 +83,13 @@ Schema changes, including RLS policies, are SQL files in `supabase/migrations/`,
 npm run db:new -- add_something   # create supabase/migrations/<timestamp>_add_something.sql
 npm run db:start                  # local stack in Docker, built from the migrations alone
 npm run db:reset                  # rebuild the local database from scratch
-npx supabase link --project-ref <ref>   # once, to target the hosted project
-npm run db:push                   # apply new migrations to the hosted project (--remote)
+scripts/backup.sh dump voyager    # back up the server first
+npm run db:push:voyager           # apply new migrations to the server
 ```
 
-`npx supabase status` prints the local URL and publishable key for a local `.env`. Local auth mirrors the hosted rules: signups are off, so create local users in Studio (<http://127.0.0.1:54323>) or with the local admin API. No dashboard schema edits on the hosted project: if it isn't in a migration, it doesn't exist.
+The last two need the SSH tunnel to the server open and `deploy/voyager/local.env` filled in ([runbook, step 5](deploy/voyager/README.md#5-create-fitiqs-tables)). Until the hosted Supabase project is retired (#89), `npm run db:push` applies migrations there.
+
+`npx supabase status` prints the local URL and publishable key for a local `.env`. Local auth mirrors the server's rules: signups are off, so create local users in Studio (<http://127.0.0.1:54323>) or with the local admin API. No hand-made schema edits on the server: if it isn't in a migration, it doesn't exist.
 
 ### RLS test (run before every rollout)
 
@@ -95,20 +100,22 @@ cp tests/rls/.env.example tests/rls/.env   # URL, publishable key, two TEST acco
 npm run test:rls
 ```
 
-Run it against the hosted project before every rollout, and never put real family data in until it passes.
+Run it against the server before every rollout, and never put real family data in until it passes.
 
-### Hosted setup (one time, owner only)
+### Production setup (one time, owner only)
 
-1. **Supabase project** (free tier). In Authentication > Sign In / Providers, turn off *Allow new users to sign up*. In Authentication > URL Configuration, set the Site URL to `https://fitiq.bobbyjoecool.dev` and add `http://localhost:5173` to the redirect URLs. Keep the secret key and database password in a password manager only.
-2. **Migrations:** `npx supabase link --project-ref <ref>` then `npm run db:push`.
-3. **Repo variables** (Settings > Secrets and variables > Actions > Variables, not secrets, since both values are public): `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. The deploy and keep-alive workflows read them.
-4. **GitHub Pages:** Settings > Pages > Source: *GitHub Actions*.
-5. **Custom domain:** add a DNS `CNAME` record `fitiq` → `bobbyjoecool.github.io`, then set `fitiq.bobbyjoecool.dev` as the custom domain in Settings > Pages and tick *Enforce HTTPS*. The deploy workflow picks up the base path from the Pages settings, so the build works at `bobbyjoecool.github.io/FitIQ/` before the domain is set and at `/` after; re-run the deploy once the domain changes.
-6. **Accounts:** follow [`docs/accounts.md`](docs/accounts.md). Supabase's built-in email only reaches your own team, so the default is to create each account with a temporary password. A profile row is created automatically with imperial units.
+FitIQ's backend moves to the home server with version 1.6.0. Until that cutover (#89), the live site uses a hosted Supabase project.
+
+1. **Backend:** follow [`deploy/voyager/README.md`](deploy/voyager/README.md). It covers the four containers, their secrets, the migrations, and the Cloudflare Tunnel route for `https://fitiq-api.bobbyjoecool.dev`. The secret key and database password stay in the server's `.env` and a password manager.
+2. **Repo variables** (Settings > Secrets and variables > Actions > Variables, not secrets, since both values are public): `VITE_SUPABASE_URL` is the API address, and `VITE_SUPABASE_PUBLISHABLE_KEY` is `ANON_KEY` from the server's `.env`. Never use `SERVICE_ROLE_KEY`. The workflows read both.
+3. **GitHub Pages:** Settings > Pages > Source: *GitHub Actions*.
+4. **Custom domain:** add a DNS `CNAME` record `fitiq` → `bobbyjoecool.github.io`, then set `fitiq.bobbyjoecool.dev` as the custom domain in Settings > Pages and tick *Enforce HTTPS*. The deploy workflow picks up the base path from the Pages settings, so the build works at `bobbyjoecool.github.io/FitIQ/` before the domain is set and at `/` after; re-run the deploy once the domain changes.
+5. **Accounts:** follow [`docs/accounts.md`](docs/accounts.md). Each account is created on the server with a temporary password. A profile row is created automatically with imperial units.
+6. **Backups:** follow [`docs/backup-restore.md`](docs/backup-restore.md).
 
 ### Deploys and keep-alive
 
-- `.github/workflows/ci.yml` runs lint, format check, typecheck, unit and component tests, and a build on every pull request and push to `main`, plus a Playwright job against a local Supabase stack started from the migrations.
+- `.github/workflows/ci.yml` runs lint, format check, typecheck, unit and component tests, and a build on every pull request and push to `main`, plus Playwright jobs against a local Supabase stack started from the migrations and a throwaway copy of the server's stack.
 - `.github/workflows/deploy.yml` builds and publishes to GitHub Pages on every push to `main`.
 - `.github/workflows/demo-reseed.yml` reseeds the demo account every Monday, once its variable and secret are set.
 - `.github/workflows/keepalive.yml` runs a tiny database query (`keepalive()`) three times a day, in one daily run, so the free Supabase project isn't paused. Supabase pauses Free-plan projects after a week without enough database activity, and says a few requests a day are typically enough ([Supabase docs](https://supabase.com/docs/guides/platform/free-project-pausing), checked 2026-12-30). It can also be run by hand from the Actions tab.

@@ -25,7 +25,7 @@
   },
   "overrides": [
     {
-      "files": ["src/lib/**", "tests/rls/**", "scripts/**"],
+      "files": ["src/lib/**", "tests/rls/**", "tests/unit/**", "scripts/**"],
       "rules": { "no-restricted-imports": "off" }
     }
   ]

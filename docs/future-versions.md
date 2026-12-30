@@ -25,7 +25,7 @@ Copy this block under **Upgrades**, give it the next number, and add a row to th
 | --- | --- | --- | --- |
 | FV-1 | [Stretching: a starter stretching plan, and stretch-aware plans](#fv-1-stretching) | Items 1–4 scheduled as step 4.4 (#56); item 5 still an idea | Phase 4 (done); hold timer needs Phase 5 |
 | FV-2 | [Offline workout logging with sync](#fv-2-offline-workout-logging-with-sync) | Idea | Phase 5, Phase 7 PWA |
-| FV-3 | [Move the backend to the home server](#fv-3-move-the-backend-to-the-home-server) | Idea | v1 done |
+| FV-3 | [Move the backend to the home server](#fv-3-move-the-backend-to-the-home-server) | Releasing in 1.6.0 (#84) | v1 done |
 | FV-4 | [Opt-in family sharing and challenges](#fv-4-opt-in-family-sharing-and-challenges) | Idea | v1 done |
 | FV-5 | [Import the exercise catalog into Postgres](#fv-5-import-the-exercise-catalog-into-postgres) | Idea | None |
 | FV-6 | [Delete plans that no workout uses](#fv-6-delete-plans-that-no-workout-uses) | Done in 1.4.0 (#76) | Phase 5 sessions |
@@ -231,11 +231,12 @@ All have images. Levels: 82 beginner, 29 intermediate, 12 expert. **Kind** is a 
 
 ### FV-3. Move the backend to the home server
 
-- **Status:** Idea
+- **Status:** Releasing in 1.6.0 (#84). The stack, scripts and docs are ready (#85 to #87); the server setup (#88) and the cutover (#89) are next.
 - **Why:** own the data and drop the Supabase free-tier limits (pausing, quotas).
-- **What:** Auth and Postgres move to the home MacBook server; the frontend stays on GitHub Pages and only the two `VITE_SUPABASE_*` values change. It needs a public HTTPS hostname (for example `api.bobbyjoecool.dev`) through a tunnel or reverse proxy, patching, and backups.
+- **What:** Auth and Postgres run on the home server (Voyager) as a trimmed self-hosted Supabase; the frontend stays on GitHub Pages and only the two `VITE_SUPABASE_*` values change. The API is published at `https://fitiq-api.bobbyjoecool.dev` through a Cloudflare Tunnel. Passwords carry over, and everyone signs in once after the move.
+- **Decision and trade-offs:** [ADR 0002](adr/0002-self-hosted-backend-on-voyager.md). Runbook: [`deploy/voyager/README.md`](../deploy/voyager/README.md).
 - **Depends on:** v1 done. It's helped by v1's rule against Supabase-only features (no Edge Functions, Storage or Realtime).
-- **Data and security:** the server becomes internet-facing, so it needs a backup and restore drill (8.4, 8.5) first.
+- **Data and security:** no schema change. The server faces the internet, so only the gateway is published, and the RLS test and a restore drill must pass there before the cutover.
 - **Source:** plan.md sections 1, 5 and 15; build-plan decisions.
 
 ### FV-4. Opt-in family sharing and challenges
@@ -303,14 +304,15 @@ Both modes:
 ### FV-9. Email sender on bobbyjoecool.dev
 
 - **Status:** Proposed (requested 2026-11-10)
-- **Why:** Supabase's built-in email only reaches the Supabase team's own addresses, at 2 an hour, so v1 runs with no email (option A in `docs/accounts.md`): the owner creates each account with a temporary password and resets forgotten ones by hand. With a real sender, family members get an invite link and can reset their own password from the sign-in screen.
+- **Why:** FitIQ sends no email (`docs/accounts.md`): the owner creates each account with a temporary password and resets forgotten ones by hand. With a real sender, family members get an invite link and can reset their own password from the sign-in screen.
 - **What:**
   - Send FitIQ's auth email from a `bobbyjoecool.dev` address (for example `fitiq@bobbyjoecool.dev`) through an SMTP provider with a free tier, such as Resend or Brevo.
   - DNS on `bobbyjoecool.dev`: the provider's SPF and DKIM records, plus a DMARC record, so the mail isn't marked as spam.
-  - Supabase → Authentication → SMTP settings pointed at the provider. The invite and reset templates in `supabase/templates/` and the `/auth/confirm` flow already exist (step 2.4), so no app code changes are expected.
-  - Update `docs/accounts.md` to make option B the default, and test invite, reset, and expired-link handling on the live site.
-- **Depends on:** none. SMTP is a standard setting, so it carries over to a self-hosted backend (FV-3).
-- **Data and security:** no schema change. The SMTP password lives only in the Supabase dashboard and the owner's password manager, never in the repo. Rate limits on reset emails stay on.
+  - On the server, SMTP is now GoTrue settings: `GOTRUE_SMTP_*` in `deploy/voyager/compose.yaml`, with the password in the server's `.env`. The invite and reset templates in `supabase/templates/` and the `/auth/confirm` flow already exist (step 2.4), so no app code changes are expected. GoTrue loads templates from a URL, so they need to be served somewhere it can reach.
+  - `scripts/voyager-user.sh` needs an `invite` command, since there's no dashboard to send one from.
+  - Update `docs/accounts.md` with the invite and reset emails, and test invite, reset, and expired-link handling on the live site.
+- **Depends on:** FV-3, since the settings live on the server.
+- **Data and security:** no schema change. The SMTP password lives only in the server's `.env` and the owner's password manager, never in the repo. Rate limits on reset emails stay on.
 - **Source:** Bob, 2026-11-10.
 
 ### FV-10. Cardio in workout plans
