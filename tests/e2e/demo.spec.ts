@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { expect, test } from '@playwright/test'
 import { DEMO_LOGIN } from '../../src/features/auth/demo'
 import { mockCatalog } from './support'
@@ -38,4 +39,23 @@ test('/demo opens it from a link, and one visitor signing out leaves others in',
   await other.reload()
   await expect(other.getByRole('heading', { name: /^Hi, / })).toBeVisible()
   await other.context().close()
+})
+
+test('the weekly reset runs to the end and can run again (#97)', () => {
+  // The real script against this stack's real tables. It clears the history before
+  // it rebuilds it, so one that stops partway leaves visitors an empty demo.
+  // execFileSync throws if the script exits with an error.
+  for (let run = 1; run <= 2; run++) {
+    const output = execFileSync('node', ['scripts/seed-demo.mjs'], {
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        VITE_SUPABASE_URL: process.env.E2E_API_URL,
+        VITE_SUPABASE_PUBLISHABLE_KEY: process.env.E2E_PUBLISHABLE_KEY,
+        DEMO_EMAIL: DEMO_LOGIN.email,
+        DEMO_PASSWORD: DEMO_LOGIN.password,
+      },
+    })
+    expect(output).toMatch(/Done: 3 plans, [1-9]\d* workouts, [1-9]\d* sets/)
+  }
 })
