@@ -184,3 +184,6 @@ scripts/demo.env
 # Voyager server secrets (deploy/voyager/README.md)
 deploy/voyager/.env
 deploy/voyager/local.env
+
+# Local Codex review instructions (not committed)
+/AGENTS.md

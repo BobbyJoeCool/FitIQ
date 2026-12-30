@@ -1,6 +1,6 @@
 # Architecture
 
-FitIQ is a static React app on GitHub Pages that talks straight to a self-hosted Supabase (Auth and Postgres) on the home server over HTTPS. There is no custom app server: privacy is enforced in the database with Row Level Security. The design comes from [plan.md](../plan.md). [Future versions](future-versions.md) covers what comes later.
+FitIQ is a static React app on GitHub Pages that talks straight to a self-hosted Supabase (Auth and Postgres) on the home server over HTTPS. There is no custom app server: privacy is enforced in the database with Row Level Security. The design comes from [plan.md](plan.md). [Future versions](future-versions.md) covers what comes later.
 
 The backend moves to the home server with version 1.6.0 ([ADR 0002](adr/0002-self-hosted-backend-on-voyager.md)). Until that cutover (#89), the live site still uses a hosted Supabase project with the same schema and API.
 

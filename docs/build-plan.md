@@ -1,6 +1,6 @@
 # FitIQ v1 build plan
 
-Parent issue: #1. Product and technical plan: [`plan.md`](../plan.md).
+Parent issue: #1. Product and technical plan: [`plan.md`](plan.md).
 
 Each step is one GitHub issue, a sub-issue of #1, in its phase's milestone. `ready-for-agent` steps can be picked up by an agent; `ready-for-human` steps need Bob (accounts, dashboards, a phone, or a decision). Blocked-by links are set as native GitHub dependencies. Work on a step logs to `DevNotes/Logs/phase-N.md` under `## Phase N.M`.
 
