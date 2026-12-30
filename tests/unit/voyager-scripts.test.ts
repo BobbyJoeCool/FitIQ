@@ -119,6 +119,23 @@ describe('backup.sh restore-voyager', () => {
     expect(calls()).toBe('')
   })
 
+  it('refuses a dump that was cut short after its rows', () => {
+    writeFileSync(join(dir, 'backups/good/data.sql'), DUMP.split('-- PostgreSQL')[0])
+    for (const command of ['restore-voyager', 'restore-local']) {
+      const result = run('scripts/backup.sh', [command, 'backups/good'], 'voyager\n')
+      expect(result.status).toBe(1)
+      expect(result.output).toContain('cut short')
+    }
+    expect(calls()).toBe('')
+  })
+
+  it('replaces nothing when a table is missing from the dump', () => {
+    const result = run('scripts/backup.sh', ['restore-voyager', 'backups/good'], 'voyager\n')
+    expect(result.status).toBe(1)
+    expect(result.output).toContain("doesn't hold every table")
+    expect(calls()).not.toContain('--single-transaction')
+  })
+
   it('stops before replacing anything when the columns differ', () => {
     stub('docker', 'echo "profiles.a_new_column"')
     const result = run('scripts/backup.sh', ['restore-voyager', 'backups/good'], 'voyager\n')
@@ -204,6 +221,17 @@ describe('voyager-user.sh', () => {
     expect(password).toMatch(/^[a-z2-9]{16}$/)
     expect(calls()).not.toContain(password)
     expect(calls()).not.toContain(SERVICE_KEY)
+  })
+
+  it('keeps spaces at either end of a typed password', () => {
+    // Saves what's sent to the auth service, so the password in it can be checked.
+    stub(
+      'docker',
+      `case "$*" in *"ps -q"*) echo abc ;; run*) cat > "${dir}/request"; printf 200 ;; esac`,
+    )
+    const args = ['add', 'a@example.com', '--ask']
+    expect(run('scripts/voyager-user.sh', args, '  spaced password  \n').status).toBe(0)
+    expect(readFileSync(join(dir, 'request'), 'utf8')).toContain('  spaced password  ')
   })
 
   it('refuses a short password', () => {

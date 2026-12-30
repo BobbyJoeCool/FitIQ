@@ -80,11 +80,11 @@ Unit preferences come from a profile context. Every stored value keeps its own u
 | Unit | Units, validation, workout and progress math, CSV, scales | `src/**/*.test.ts` (Vitest) |
 | Component | Every screen's main flows, errors, loading, empty states | `src/**/*.test.tsx` (Testing Library) |
 | RLS | Two accounts, every table: read, update, delete, insert-as-other, cross-parent pointers, signed out | `tests/rls/rls-test.mjs`, run against the server before rollouts |
-| End to end | Sign in, plan, workout, history, weigh-in, and a second user who sees none of it | `tests/e2e/` (Playwright), local Supabase stack in CI |
+| End to end | Sign in, plan, workout, history, weigh-in, and a second user who sees none of it | `tests/e2e/` (Playwright), run in CI against a local Supabase stack and a throwaway copy of the server's stack |
 
 ## Deploy and operations
 
-- **CI** (`ci.yml`): lint, format, typecheck, unit and component tests, and a build; plus Playwright against `supabase start`.
+- **CI** (`ci.yml`): lint, format, typecheck, unit and component tests, and a build; plus Playwright against `supabase start` and against a throwaway copy of the server's stack.
 - **Deploy** (`deploy.yml`): every push to `main` builds and publishes to Pages. Migrations are pushed separately with `npm run db:push:voyager`, over an SSH tunnel, so the database changes only when the owner says so.
 - **Keep-alive** (`keepalive.yml`): a tiny `keepalive()` RPC, three calls in one daily run, so the hosted free project isn't paused. It's deleted after the cutover (#89).
 - **Demo data** (`demo-reseed.yml`, optional): reseeds the public demo account weekly.

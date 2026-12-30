@@ -1,19 +1,21 @@
 #!/usr/bin/env node
 /**
- * Generates the signing secret and API keys for FitIQ's self-hosted backend.
+ * Generates the database password, signing secret and API keys for FitIQ's
+ * self-hosted backend.
  *
  *   node make-keys.mjs [path/to/.env]     (default: .env in the current folder)
  *
- * Fills in JWT_SECRET, ANON_KEY and SERVICE_ROLE_KEY in an existing .env file.
+ * Fills in POSTGRES_PASSWORD, JWT_SECRET, ANON_KEY and SERVICE_ROLE_KEY in an
+ * existing .env file. A database password that's already there is kept.
  * Run it on the server, so the secrets are created there and go nowhere else.
- * It never prints them, and it refuses to touch a file that already has any of
- * the three. Uses only Node's standard library, so there's nothing to install.
+ * It never prints them, and it refuses to touch a file that already has a
+ * signing secret or API key. Uses only Node's standard library, so there's nothing to install.
  */
 import { createHmac, randomBytes } from 'node:crypto'
 import { readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
-/** The settings this script owns, in the order they're written. */
+/** The settings that must never be replaced once they have a value. */
 const KEY_NAMES = ['JWT_SECRET', 'ANON_KEY', 'SERVICE_ROLE_KEY']
 
 /** How long the API keys last. Replacing them means redeploying the site, so: 10 years. */
@@ -55,26 +57,39 @@ export function makeKeys(now = Math.floor(Date.now() / 1000)) {
 }
 
 /**
+ * Checks whether a setting has a value.
+ *
+ * @param {string} text - Contents of a .env file.
+ * @param {string} name - The setting's name.
+ * @returns {boolean} False when it's missing or empty.
+ */
+function isSet(text, name) {
+  // [ \t] instead of \s: \s also matches line breaks, which would make an empty
+  // setting look like it holds the next line's text.
+  return new RegExp(`^[ \\t]*(?:export[ \\t]+)?${name}[ \\t]*=[ \\t]*[^\\s#]`, 'm').test(text)
+}
+
+/**
  * Puts the keys into the text of a .env file, leaving every other line alone.
  *
  * @param {string} text - Current contents of the file.
- * @param {Record<string, string>} keys - Values from {@link makeKeys}.
+ * @param {Record<string, string>} keys - Values from {@link makeKeys}, and optionally
+ *   POSTGRES_PASSWORD, which is skipped if the file already has one.
  * @returns {string} The new contents. Settings missing from the file are added at the end.
- * @throws {Error} If any of the settings already has a value.
+ * @throws {Error} If the signing secret or an API key already has a value.
  */
 export function fillEnv(text, keys) {
-  // [ \t] instead of \s: \s also matches line breaks, which would make an empty
-  // setting look like it holds the next line's text.
-  const taken = KEY_NAMES.filter((name) =>
-    new RegExp(`^[ \\t]*(?:export[ \\t]+)?${name}[ \\t]*=[ \\t]*[^\\s#]`, 'm').test(text),
-  )
+  const taken = KEY_NAMES.filter((name) => isSet(text, name))
   if (taken.length) {
     throw new Error(
       `${taken.join(', ')} already set. Nothing was changed: new keys would sign everyone out and break the live site.`,
     )
   }
   let result = text
-  for (const name of KEY_NAMES) {
+  for (const name of Object.keys(keys)) {
+    // Only the database password can still be set here, and it stays: Postgres
+    // may already be using it.
+    if (isSet(text, name)) continue
     const line = `${name}=${keys[name]}`
     const empty = new RegExp(`^[ \\t]*(?:export[ \\t]+)?${name}[ \\t]*=.*$`, 'm')
     if (empty.test(result)) {
@@ -88,7 +103,7 @@ export function fillEnv(text, keys) {
 }
 
 /**
- * Fills in the keys in a .env file. Reads and rewrites the file.
+ * Fills in the password and keys in a .env file. Reads and rewrites the file.
  *
  * @param {string} path - The .env file to update. It must already exist.
  * @returns {void}
@@ -97,7 +112,10 @@ export function fillEnv(text, keys) {
 export function updateEnvFile(path) {
   // Written in place, not through a temporary file, so the file keeps its owner
   // and its private permissions even when this runs as root in a container.
-  writeFileSync(path, fillEnv(readFileSync(path, 'utf8'), makeKeys()))
+  // The password is hex because it goes inside connection URLs.
+  const password = randomBytes(24).toString('hex')
+  const text = readFileSync(path, 'utf8')
+  writeFileSync(path, fillEnv(text, { POSTGRES_PASSWORD: password, ...makeKeys() }))
 }
 
 // Run only when started directly, not when the tests import this file.
@@ -105,7 +123,7 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
   const path = process.argv[2] ?? '.env'
   try {
     updateEnvFile(path)
-    console.log(`Wrote ${KEY_NAMES.join(', ')} to ${path}. Save a copy in your password manager.`)
+    console.log(`Filled in the secrets in ${path}. Save a copy in your password manager.`)
   } catch (error) {
     console.error(`make-keys: ${error.message}`)
     process.exitCode = 1

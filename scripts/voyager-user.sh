@@ -77,7 +77,8 @@ user_id() {
 # Arguments: $1 - "--ask" or nothing.
 choose_password() {
   if [[ "${1:-}" == --ask ]]; then
-    read -r -s -p "Password: " PASSWORD
+    # An empty IFS keeps spaces at either end, which are part of the password.
+    IFS= read -r -s -p "Password: " PASSWORD
     echo >&2
     [[ ${#PASSWORD} -ge $MIN_PASSWORD_LENGTH ]] || fail "Use at least $MIN_PASSWORD_LENGTH characters."
     [[ "$PASSWORD" != *[[:cntrl:]]* ]] || fail "The password can't contain control characters."

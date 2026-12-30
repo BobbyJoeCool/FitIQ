@@ -15,7 +15,7 @@ Everything needed to run FitIQ's backend on the home server (Voyager): a trimmed
 | `kong.yml` | The gateway's routes |
 | `db-roles.sql` | Gives the auth and REST containers their database passwords, once, on first start |
 | `.env.example` | Every setting, with a comment on each. The real `.env` exists only on the server |
-| `make-keys.mjs` | Creates the signing secret and API keys, on the server |
+| `make-keys.mjs` | Creates the database password, signing secret and API keys, on the server |
 | `local.env.example` | Settings for the laptop: the SSH tunnel's port and the database password |
 
 Two more scripts live in `scripts/`: `voyager-user.sh` manages accounts on the server, and `backup.sh` backs up and restores from the laptop.
@@ -53,14 +53,12 @@ rsync -av deploy/voyager/{compose.yaml,kong.yml,db-roles.sql,.env.example,make-k
 
 ```bash
 cd ~/apps/fitiq
-(umask 077; cp .env.example .env)
-chmod 600 .env
-sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 24)/" .env
+[ -e .env ] || (umask 077; cp .env.example .env)
 docker run --rm -v "$PWD":/work -w /work node:24-alpine node make-keys.mjs
 ```
 
 - Save a copy of `.env` in the password manager. Never commit it or paste it into a chat.
-- `make-keys.mjs` refuses to run twice: new keys would sign everyone out and break the live site.
+- It's safe to run these again: an existing `.env` is kept, and `make-keys.mjs` refuses to replace keys, because new ones would sign everyone out and break the live site.
 - The database password is set when the database is first created. Changing it in `.env` later doesn't change it in Postgres.
 
 ### 4. Start it
@@ -137,7 +135,7 @@ Expect a **401**: the request reached the gateway, which refused it for having n
 | Apply new migrations (back up first) | `npm run db:push:voyager` |
 | **Replace everything** with a dump | `scripts/backup.sh restore-voyager backups/<folder>` |
 
-`restore-voyager` asks for the word `voyager` first. It swaps the data in one step, so a failed restore leaves the old data in place.
+`restore-voyager` asks for the word `voyager` first. It swaps the data in one step, so a failed restore leaves the old data in place. Everyone has to sign in again afterward.
 
 **Never run `docker compose down -v`.** The `-v` deletes the database.
 

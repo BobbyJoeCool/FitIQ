@@ -86,6 +86,15 @@ describe('fillEnv', () => {
     )
   })
 
+  it('fills in an empty database password but keeps one that is already set', () => {
+    const all = { POSTGRES_PASSWORD: 'new-password', ...keys }
+    expect(setting(fillEnv(EXAMPLE, all), 'POSTGRES_PASSWORD')).toBe('new-password')
+    const kept = fillEnv('POSTGRES_PASSWORD=in-use\nJWT_SECRET=\n', all)
+    expect(kept).not.toContain('new-password')
+    expect(setting(kept, 'POSTGRES_PASSWORD')).toBe('in-use')
+    expect(setting(kept, 'JWT_SECRET')).toBe('new-secret')
+  })
+
   it.each([
     'JWT_SECRET=old',
     'JWT_SECRET="old"',
@@ -114,6 +123,9 @@ describe('running the script', () => {
     const filled = readFileSync(path, 'utf8')
     const secret = setting(filled, 'JWT_SECRET')!
     expect(verify(setting(filled, 'ANON_KEY')!, secret).role).toBe('anon')
+    // Only hex, since it goes inside connection URLs.
+    expect(setting(filled, 'POSTGRES_PASSWORD')).toMatch(/^[0-9a-f]{48}$/)
+    expect(first.stdout).not.toContain(setting(filled, 'POSTGRES_PASSWORD'))
     expect(first.stdout).not.toContain(secret)
     expect(first.stdout).not.toContain(setting(filled, 'SERVICE_ROLE_KEY'))
     expect(statSync(path).mode & 0o777).toBe(0o600)

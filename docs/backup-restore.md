@@ -42,7 +42,7 @@ It writes three files to `backups/<timestamp>-voyager/` and prints how many rows
 
 The schema is also in Git (`supabase/migrations/`), so a restore loads only `data.sql`.
 
-Until a dump is finished, its folder name ends in `.incomplete`. The restore commands refuse such a folder.
+Until a dump is finished, its folder name ends in `.incomplete`. The restore commands refuse such a folder, and any `data.sql` that was cut short, for example by an interrupted copy.
 
 ## Restore onto the server
 
@@ -57,8 +57,10 @@ What it does:
 1. Asks for the word `voyager`.
 2. Applies any of this repo's migrations that the server is missing.
 3. Checks that the dump and the server have the same tables and columns. If they don't, it stops and replaces nothing.
-4. Swaps the data in one transaction, with triggers and foreign-key checks off while it loads. If any part fails, the old data is still there.
-5. Compares every row count with the dump, and fails if one differs.
+4. Swaps the data in one transaction, with triggers and foreign-key checks off while it loads.
+5. Compares every row count with the dump, in the same transaction. If a count differs or anything else fails, the old data is still there.
+
+**Everyone has to sign in again after a restore**, with the password they had when the dump was made. Sessions are left out on purpose, so one that was ended since the dump can't come back to life.
 
 A dump therefore only restores into a database with the same migrations. If the source is behind, bring it up to date before dumping it.
 

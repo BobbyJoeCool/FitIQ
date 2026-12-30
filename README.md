@@ -69,6 +69,7 @@ npm run dev             # http://localhost:5173
 | `npm run test:rls` | Two-account RLS test (see below) |
 | `npm run seed:demo` | Fill the demo account with made-up data (`scripts/demo.env`; see [accounts](docs/accounts.md#the-public-demo-account-step-91)) |
 | `npm run test:e2e` | Playwright end-to-end tests against the local Supabase stack (`npm run db:start` first) |
+| `npm run test:e2e:voyager` | The same tests against a throwaway copy of the server's stack (needs Docker) |
 | `scripts/backup.sh` | Dump a database, restore it to the server or the local stack, count rows ([docs](docs/backup-restore.md)) |
 | `npm run db:push:voyager` | Apply new migrations to the server (see below) |
 
@@ -114,7 +115,7 @@ FitIQ's backend moves to the home server with version 1.6.0. Until that cutover 
 
 ### Deploys and keep-alive
 
-- `.github/workflows/ci.yml` runs lint, format check, typecheck, unit and component tests, and a build on every pull request and push to `main`, plus a Playwright job against a local Supabase stack started from the migrations.
+- `.github/workflows/ci.yml` runs lint, format check, typecheck, unit and component tests, and a build on every pull request and push to `main`, plus Playwright jobs against a local Supabase stack started from the migrations and a throwaway copy of the server's stack.
 - `.github/workflows/deploy.yml` builds and publishes to GitHub Pages on every push to `main`.
 - `.github/workflows/demo-reseed.yml` reseeds the demo account every Monday, once its variable and secret are set.
 - `.github/workflows/keepalive.yml` runs a tiny database query (`keepalive()`) three times a day, in one daily run, so the free Supabase project isn't paused. Supabase pauses Free-plan projects after a week without enough database activity, and says a few requests a day are typically enough ([Supabase docs](https://supabase.com/docs/guides/platform/free-project-pausing), checked 2026-12-30). It can also be run by hand from the Actions tab.

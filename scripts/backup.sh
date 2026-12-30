@@ -26,6 +26,12 @@ usage() {
   exit 1
 }
 
+# Succeeds if a dump file wasn't cut short: pg_dump writes this line last, after
+# the rows and the counters behind numeric IDs. Arguments: $1 - path to data.sql.
+is_complete() {
+  grep -q '^-- PostgreSQL database dump complete' "$1"
+}
+
 # Dumps a database into a new folder under backups/.
 # Arguments: $1 - voyager, remote or local.
 dump() {
@@ -52,8 +58,7 @@ dump() {
   npx supabase db dump ${target[@]+"${target[@]}"} -f "$partial/schema.sql"
   # public holds the app's tables; auth holds the accounts they belong to.
   npx supabase db dump ${target[@]+"${target[@]}"} --data-only --use-copy -s public,auth -f "$partial/data.sql"
-  # pg_dump writes this line last, so without it the file was cut short.
-  grep -q '^-- PostgreSQL database dump complete' "$partial/data.sql"
+  is_complete "$partial/data.sql"
   mv "$partial" "$dir"
   trap - EXIT
   echo "Done: $(du -sh "$dir" | cut -f1). Keep it somewhere private, never in Git."
@@ -115,6 +120,11 @@ require_dump() {
     echo "No finished dump in '${1:-}'." >&2
     usage
   }
+  # The folder's name isn't enough: copying a dump between machines can cut it short.
+  is_complete "$1/data.sql" || {
+    echo "'$1/data.sql' was cut short, so it can't be restored. Nothing was changed." >&2
+    exit 1
+  }
 }
 
 # Replaces the local stack's database with a dump, after a y/N question.
@@ -156,9 +166,23 @@ check_same_columns() {
   fi
 }
 
+# Prints SQL that raises an error unless every table has the expected number of
+# rows. Arguments: $1 - "table|rows" lines from dump_counts.
+check_counts_sql() {
+  local table rows
+  echo 'do $$ begin'
+  while IFS='|' read -r table rows; do
+    # dump_counts leaves "public." off its table names.
+    [[ "$table" == *.* ]] || table="public.$table"
+    echo "if (select count(*) from $table) <> $rows then raise exception 'Row count of $table does not match the dump'; end if;"
+  done <<<"$1"
+  echo 'end $$;'
+}
+
 # Replaces ALL data on Voyager, the production server, with a dump.
 # Asks for the word "voyager" first. Applies any missing migrations, then swaps
-# the data in one transaction: if any part fails, the old data is still there.
+# the data and checks the row counts in one transaction: if any part fails, the
+# old data is still there. Everyone has to sign in again afterward.
 # Arguments: $1 - the dump's folder.
 restore_voyager() {
   local dir="${1:-}" answer=""
@@ -175,6 +199,12 @@ restore_voyager() {
   fi
   npx supabase db push --yes "--remote=$VOYAGER_URL"
   check_same_columns "$dir/data.sql"
+  local expected
+  expected="$(dump_counts "$dir/data.sql")"
+  if [[ "$expected" == *missing* ]]; then
+    echo "The dump doesn't hold every table. Nothing was replaced." >&2
+    exit 1
+  fi
   {
     echo "set session_replication_role = replica;"
     # Empty every table first. auth.schema_migrations is GoTrue's own record of
@@ -190,18 +220,14 @@ begin
 end $$;
 SQL
     cat "$dir/data.sql"
+    # Leave old sign-ins out. A session ended since the dump, by a password
+    # reset for example, would otherwise work again. The same goes for one-time
+    # links. "cascade" also empties the small tables that hang off these.
+    echo "truncate auth.sessions, auth.refresh_tokens, auth.one_time_tokens, auth.flow_state cascade;"
+    check_counts_sql "$expected"
   } | psql_voyager --single-transaction -q -o /dev/null -f -
-
-  local expected actual
-  expected="$(dump_counts "$dir/data.sql")"
-  actual="$(psql_voyager -Atc "$(counts_sql)")"
-  echo "$actual" | tr '|' ' '
-  if [[ "$expected" != "$actual" ]]; then
-    echo "Row counts DON'T match the dump (< dump, > server):" >&2
-    diff <(echo "$expected") <(echo "$actual") | grep '^[<>]' >&2 || true
-    exit 1
-  fi
-  echo "Restored. Every row count matches the dump."
+  echo "$expected" | tr '|' ' '
+  echo "Restored. Every row count matches the dump. Everyone has to sign in again."
 }
 
 case "${1:-}" in
