@@ -38,8 +38,8 @@ No new tools. Unit tests stay in Vitest next to their modules (`npm test`); E2E 
 
 Split `v1.spec.ts` into one spec per area as it grows. New specs, each using the existing test users:
 
-1. `auth.spec.ts`: wrong password message; forgot-password flow up to the email step (local Supabase's Inbucket/Mailpit catches the email); sign out.
-2. `exercises.spec.ts`: search and filter the catalog; open an exercise; create, edit and delete a custom exercise.
+1. `auth.spec.ts`: wrong password message; forgot-password flow up to the email step (local Supabase's Inbucket/Mailpit catches the email; the Voyager stack sends none, so there the test stops at the on-screen message); sign out.
+2. `exercises.spec.ts`: search and filter the catalog; open an exercise; create and edit a custom exercise; archive it, which hides it from normal search, and restore it (custom exercises can't be deleted, see ADR 0001).
 3. `plans.spec.ts`: copy a starter plan; import a plan file (fixture), including an invalid file; edit, reorder and delete plan exercises; delete a plan.
 4. `workout.spec.ts`: start from a plan and empty; log weighted, bodyweight and timed sets; rest timer; discard a workout; history and session detail.
 5. `cardio.spec.ts`: log a cardio activity; it appears on the dashboard and in progress.
