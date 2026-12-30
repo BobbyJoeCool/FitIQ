@@ -1,6 +1,6 @@
 # FitIQ
 
-A private workout and progress tracker for a household of 2 to 4 people. Plan your routines, log every set on your phone as you go, and watch your weight, measurements, and lifts change over time. It's installable as an app, and costs $0 a month to run.
+A private workout and progress tracker for a household of 2 to 4 people. Plan your routines, log every set on your phone as you go, and watch your weight, measurements, and lifts change over time. It's installable as an app, and it runs within the free tiers of GitHub Pages and Supabase.
 
 <p align="center">
   <img src="docs/screenshots/demo.gif" alt="Choosing Leg Day from the dashboard, logging two sets with the rest timer, moving to the next exercise, and opening Progress" width="300" />
@@ -15,6 +15,14 @@ A private workout and progress tracker for a household of 2 to 4 people. Plan yo
 **Live:** [fitiq.bobbyjoecool.dev](https://fitiq.bobbyjoecool.dev)
 
 Sign in with the shared demo account: **`demo@bobbyjoecool.dev`** / **`try-fitiq-demo`**. It's filled with about eight weeks of made-up workouts, weigh-ins, and cardio, and resets every week. Real family accounts are private: nobody, including the demo, can see anyone else's data.
+
+## Status
+
+| | |
+|---|---|
+| **Implemented** | Exercise library (876 exercises), reusable plans, set-by-set workout logging with rest and hold timers, history and personal records, weight and measurement charts, cardio, unit preferences, CSV export, account deletion requests, installable PWA, and a public demo account that reseeds weekly. |
+| **Tested** | Vitest unit tests (`npm test`); a two-account RLS test that checks every table, including cross-parent cases, 194 checks (`npm run test:rls`); Playwright end-to-end tests of the main flows, run in GitHub Actions against a local Supabase stack (`npm run test:e2e`) and a throwaway copy of the home server's stack (`npm run test:e2e:voyager`). |
+| **Planned** | See [`docs/future-versions.md`](docs/future-versions.md): stretching (FV-1), offline workout logging with sync (FV-2), moving the backend to the home server (FV-3). |
 
 ## What it does
 
@@ -34,7 +42,7 @@ React, TypeScript, and Vite on GitHub Pages. The browser talks straight to a sel
 
 - [`CHANGELOG.md`](CHANGELOG.md): what's in v1.0, what's being fixed now, and what's planned next
 - [`docs/architecture.md`](docs/architecture.md): how the pieces fit, with a diagram
-- [`plan.md`](plan.md): product and technical plan
+- [`docs/plan.md`](docs/plan.md): product and technical plan
 - [`docs/build-plan.md`](docs/build-plan.md): phased build plan, one GitHub issue per step (tracked in [#1](https://github.com/BobbyJoeCool/FitIQ/issues/1))
 - [`docs/exercise-sources.md`](docs/exercise-sources.md): exercise data license, the pinned dataset commit, and field mapping
 - [`docs/accounts.md`](docs/accounts.md): adding, resetting, and removing accounts, and the demo account

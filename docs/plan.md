@@ -60,11 +60,11 @@ GitHub Pages serves static files only. The browser talks to Supabase directly ov
 
 ## 5. Self-hosted backend
 
-Auth and Postgres run on the home server (Voyager) from version 1.6.0: a trimmed self-hosted Supabase with four containers (Postgres, GoTrue, PostgREST, and Kong as the gateway). v1 ran on a hosted Supabase project. The decision and its costs are in [ADR 0002](docs/adr/0002-self-hosted-backend-on-voyager.md), and the runbook is [`deploy/voyager/README.md`](deploy/voyager/README.md).
+Auth and Postgres run on the home server (Voyager) from version 1.6.0: a trimmed self-hosted Supabase with four containers (Postgres, GoTrue, PostgREST, and Kong as the gateway). v1 ran on a hosted Supabase project. The decision and its costs are in [ADR 0002](adr/0002-self-hosted-backend-on-voyager.md), and the runbook is [`deploy/voyager/README.md`](../deploy/voyager/README.md).
 
 - **The frontend stays on GitHub Pages.** Family members use FitIQ outside the house and their browsers call the backend directly, so it's published over HTTPS at `https://fitiq-api.bobbyjoecool.dev` through a Cloudflare Tunnel. Only the gateway has a route. The database never does.
 - **The app's code didn't change**, only the two `VITE_SUPABASE_*` values.
-- **The owner patches and backs up the server** ([`docs/backup-restore.md`](docs/backup-restore.md)).
+- **The owner patches and backs up the server** ([`docs/backup-restore.md`](backup-restore.md)).
 
 The rules that made the move cheap still apply. They keep the stack small and the next move easy:
 
@@ -76,7 +76,7 @@ The rules that made the move cheap still apply. They keep the stack small and th
 
 ## 6. Accounts, privacy, and security
 
-- Public signups are off. The owner creates each account with `scripts/voyager-user.sh` on the server ([`docs/accounts.md`](docs/accounts.md)).
+- Public signups are off. The owner creates each account with `scripts/voyager-user.sh` on the server ([`docs/accounts.md`](accounts.md)).
 - **Fully private in v1.** Each user can read and write only their own profile, plans, sessions, sets, weight, measurements, cardio records, and custom exercises. No family member can see another's data. Opt-in sharing is a later version and will need its own RLS design.
 - The shared exercise catalog is not in the database in v1 (section 7), so there is no shared table for the client to write to. Custom exercises are readable and writable only by their creator.
 - **RLS on every user-owned table.** Add `user_id` to child tables (`workout_session_exercises`, `workout_sets`, `workout_plan_exercises`) and use `auth.uid() = user_id` on all of them. Checking ownership through parent joins on every query is slower and easier to get wrong.
@@ -245,7 +245,7 @@ Each phase ends with something working and deployed.
 |---|---|
 | Must | Individual sign-in, private records, exercise search and detail, exercise images or demo links, plans, set logging, workout history, weight history, mobile layout, installable PWA |
 | Should | Body measurements, cardio and walking pad, CSV export |
-| Later | Offline logging with sync, family sharing and challenges, nutrition, wearables, importing the exercise catalog into Postgres, an email sender on `bobbyjoecool.dev` so invite and reset emails reach the household, cardio items in workout plans, a hold-at-the-top option with a 3-second default release, and saving workout edits back to the plan. Tracked in [`docs/future-versions.md`](docs/future-versions.md). Shipped since v1: sound and voice cues for the hold timer (1.2.0), plan files for sharing and importing plans (1.3.0), deleting plans no workout uses (1.4.0), a default rest that exercises follow, adjust, or override (1.5.0). The self-hosted backend (section 5) comes with 1.6.0 |
+| Later | Offline logging with sync, family sharing and challenges, nutrition, wearables, importing the exercise catalog into Postgres, an email sender on `bobbyjoecool.dev` so invite and reset emails reach the household, cardio items in workout plans, a hold-at-the-top option with a 3-second default release, and saving workout edits back to the plan. Tracked in [`docs/future-versions.md`](future-versions.md). Shipped since v1: sound and voice cues for the hold timer (1.2.0), plan files for sharing and importing plans (1.3.0), deleting plans no workout uses (1.4.0), a default rest that exercises follow, adjust, or override (1.5.0). The self-hosted backend (section 5) comes with 1.6.0 |
 
 ## 16. Risks
 

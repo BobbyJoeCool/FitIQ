@@ -6,7 +6,7 @@ Checked 2026-11-08.
 
 ## Free Exercise DB (chosen)
 
-Bob picked it in step 0.2 ([plan.md section 17](../plan.md#17-open-questions-answered-2026-11-08), issue #2).
+Bob picked it in step 0.2 ([plan.md section 17](plan.md#17-open-questions-answered-2026-11-08), issue #2).
 
 | Question (plan.md section 7) | Answer |
 | --- | --- |
